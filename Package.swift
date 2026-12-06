@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "EPTLaunchKit",
-    platforms: [.iOS(.v18), .macOS(.v15), .tvOS(.v18), .visionOS(.v2)],
+    platforms: [.iOS(.v18), .macOS(.v15), .tvOS(.v18)],
     products: [
         .library(name: "EPTLaunchKit", targets: ["EPTLaunchKit"]),
     ],

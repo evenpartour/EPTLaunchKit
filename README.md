@@ -6,8 +6,8 @@ Swift library for FlightScope Mevo+ launch monitors (not affiliated with FlightS
 
 EPT LaunchKit connects to a Mevo+ over its Wi-Fi network, runs the device's handshake, configures
 it, arms it and streams shots: ball flight, club and spin results, as the device revises them.
-It is written in Swift with no dependencies beyond Foundation, Network and os, for iOS, iPadOS, macOS,
-tvOS and visionOS.
+It is written in Swift with no dependencies beyond Foundation, Network and os, for iOS 18, iPadOS 18,
+macOS 15 and tvOS 18.
 
 It is a Swift port of [ironsight](https://github.com/divotmaker/ironsight) by Eric Thill
 (MIT OR Apache-2.0), the Rust client library for the Mevo+ protocol. The protocol knowledge is
