@@ -27,7 +27,7 @@ works with.
 | Mevo+, other detection modes (outdoor, indoor, putting, chipping, club-only) | Untested, experimental |
 | Mevo+ Fusion and raw Fusion camera modes (need the Pro Package) | Untested, experimental |
 | Mevo Gen2 | Untested, experimental |
-| Xi | Not supported (the handshake rejects it) |
+| Xi | Untested. Its setup differs from the Mevo+ (ironsight supports it with its own steps), and those steps aren't ported yet, so for now the client stops at the handshake rather than send an Xi Mevo+ settings |
 
 Reports from other hardware and firmware are welcome.
 
