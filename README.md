@@ -1,0 +1,161 @@
+# EPT LaunchKit
+
+[![CI](https://github.com/evenpartour/EPTLaunchKit/actions/workflows/ci.yml/badge.svg)](https://github.com/evenpartour/EPTLaunchKit/actions/workflows/ci.yml)
+
+Swift library for FlightScope Mevo+ launch monitors (not affiliated with FlightScope).
+
+EPT LaunchKit connects to a Mevo+ over its Wi-Fi network, runs the device's handshake, configures
+it, arms it and streams shots: ball flight, club and spin results, as the device revises them.
+It is written in Swift with no dependencies beyond Foundation, Network and os, for iOS, iPadOS, macOS,
+tvOS and visionOS.
+
+It is a Swift port of [ironsight](https://github.com/divotmaker/ironsight) by Eric Thill
+(MIT OR Apache-2.0), the Rust client library for the Mevo+ protocol. The protocol knowledge is
+ironsight's; this port is checked byte for byte against transcripts of ironsight's client.
+
+## Disclaimer
+
+This project is not affiliated with or endorsed by FlightScope (Pty) Ltd. "Mevo" and
+"FlightScope" are trademarks of their owner, used here only to say which device the library
+works with.
+
+## Tested hardware
+
+| Device | Status |
+| --- | --- |
+| Mevo+, AVR firmware 0.39, limited-flight mode | Tested |
+| Mevo+, other detection modes (outdoor, indoor, putting, chipping, club-only) | Untested, experimental |
+| Mevo+ Fusion and raw Fusion camera modes (need the Pro Package) | Untested, experimental |
+| Mevo Gen2 | Untested, experimental |
+| Xi | Not supported (the handshake rejects it) |
+
+Reports from other hardware and firmware are welcome.
+
+## Install
+
+Swift Package Manager:
+
+```swift
+dependencies: [
+    .package(url: "https://github.com/evenpartour/EPTLaunchKit", from: "0.1.0"),
+],
+targets: [
+    .target(name: "MyApp", dependencies: ["EPTLaunchKit"]),
+]
+```
+
+Or in Xcode: File > Add Package Dependencies, and enter `https://github.com/evenpartour/EPTLaunchKit`.
+
+Your app must be on the Mevo+'s Wi-Fi network. On iOS, add `NSLocalNetworkUsageDescription` to
+your Info.plist.
+
+## Quick start
+
+```swift
+import EPTLaunchKit
+
+let connection = MevoConnection()
+
+// Shots arrive as snapshots: one at "BALL TRIGGER", one per result revision (the Mevo+ sends an
+// early estimate, then revises it), and a last one when the shot ends. Every snapshot of one
+// shot has the same `id`.
+let reader = Task {
+    for await shot in connection.shots {
+        if let flight = shot.flight {
+            print("shot \(shot.number) rev \(shot.revision): ball \(flight.launchSpeed) m/s, carry \(flight.carryDistance) m")
+        } else if let early = shot.early {
+            print("shot \(shot.number) rev \(shot.revision): estimate \(early.ballVelocity) m/s")
+        }
+        if shot.state != .open { print("shot \(shot.number) ended: \(shot.state)") }
+    }
+}
+
+// The Mevo+'s own access point serves the protocol on TCP port 5100.
+let device = try await connection.connect(host: "192.0.2.10")
+print("connected to \(device.modelName), AVR \(device.avrVersion ?? "?")")
+
+// Limited flight (nets and screens), the ball 2.4 m from the device.
+try await connection.configure(MevoSettings(mode: MevoMode.limitedFlight,
+                                            radarCal: MevoRadarCal(rangeMM: 2438, heightMM: 25)))
+try await connection.arm()
+
+// … hit some shots …
+
+await connection.disarm()   // disarms the device and closes the connection
+await connection.finish()   // ends the streams
+await reader.value
+```
+
+Values are in the device's units (metres, metres per second, degrees, rpm) and signs: lateral
+directions (azimuth, sidespin, club path, face angle, spin axis) are positive to the **left** of
+the target line seen from behind the ball.
+
+To keep a session going with reconnects and back-off, call `run(host:settings:)` instead of the
+individual steps, and `stop()` to end it. `events` reports progress (connecting, configured,
+armed, statuses, disconnects) and log lines.
+
+### Another app is using the device
+
+A Mevo+ that is already armed when you connect is normally in use by another app (such as FS
+Golf). `connect` leaves it alone and throws `MevoConnectionError.inUseByAnotherApp`, unless this
+app armed it last and lost it (remembered by `MevoArmMemory`), or you pass `takeOver: true` for a
+user's explicit request.
+
+### Lower levels
+
+- `MevoClient` is the protocol state machine, with no I/O and no clock: feed it frames, poll it,
+  send what it queues. Use it to drive another transport or to test in virtual time.
+- `MevoShotAssembler` groups received messages into shots, keeping every revision.
+- `MevoFrame`, `MevoFrameSplitter`, `MevoCodec`, `MevoCommand` and `MevoMessage` are the wire
+  format and messages.
+- `MevoRawFrame` (`MevoConnection(captureFrames: true)`) records every frame as it arrives.
+- `MevoGVPSplitter` and `MevoMJPEGParser` parse the camera's side services (ports 1258 and 8080).
+
+## Privacy
+
+Frames that can identify the device, its owner's network or the host are never kept: status
+(hardware IDs), device and product info (serial number), the Wi-Fi configuration (network name and
+password, which the handshake must request), Wi-Fi scans, calibration, the sensor activation
+certificate and the time sync. Their payloads are dropped as soon as they are decoded to the little
+the session needs (a version number, a firmware tag), so they never reach logs, streams, shot
+records or raw frame captures. The Wi-Fi frame is not decoded at all.
+
+## Responsible use
+
+This project exists solely to enable interoperability between the FlightScope Mevo+ and
+third-party software. As with ironsight:
+
+**It must not be used to:**
+
+- circumvent licensing or subscription requirements on FlightScope products;
+- unlock paid features (Pro Package, Fusion tracking, etc.) without purchase;
+- bypass any access controls on FlightScope software or services.
+
+The sensor activation exchange is not decoded, forged or tampered with. Issues or pull requests
+proposing circumvention of licensing will be closed.
+
+## Development
+
+```sh
+swift build
+swift test
+```
+
+The tests need no device: they run the client against ironsight's reference vectors and
+transcripts (`Tests/EPTLaunchKitTests/Fixtures/ironsight-vectors.json`), and the connection
+against a fake Mevo+ over loopback. `Tools/launchkit_vectors.rs` regenerates the vectors from an
+ironsight checkout; see the comment at its top.
+
+## Licence
+
+Licensed under either of
+
+- MIT licence ([LICENSE-MIT](LICENSE-MIT))
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
+
+at your option, like ironsight. See [NOTICE](NOTICE) and
+[THIRD-PARTY-ironsight.txt](THIRD-PARTY-ironsight.txt) for ironsight's notices.
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in
+the work by you, as defined in the Apache-2.0 licence, shall be dual-licensed as above, without
+any additional terms or conditions.
