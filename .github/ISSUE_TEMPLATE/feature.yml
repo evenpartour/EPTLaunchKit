@@ -1,0 +1,30 @@
+name: Feature request
+description: An idea for something new, or a change you'd like to make.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Planning to write it yourself? Great: describe it here first, and a maintainer will reply
+        before you start. Ideas that unlock paid FlightScope features or get around licensing will
+        be closed (see "Responsible use" in the README).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you'd like to do
+      description: The problem or the golf situation, in plain words.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How it could work. Code sketches welcome.
+  - type: dropdown
+    id: help
+    attributes:
+      label: Would you like to make the change yourself?
+      options:
+        - "Yes"
+        - With some help
+        - "No"

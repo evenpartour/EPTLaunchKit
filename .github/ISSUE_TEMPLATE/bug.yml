@@ -1,0 +1,46 @@
+name: Bug report
+description: Something is wrong, crashes or doesn't work as the README says.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please **leave out personal data**: no serial numbers, Wi-Fi names
+        or passwords, IP addresses or emails. Security problems go to the private channel instead
+        (see SECURITY.md).
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to make it happen again
+      description: Steps, or a short code sample. A failing test is even better.
+      render: swift
+  - type: input
+    id: version
+    attributes:
+      label: EPT LaunchKit version
+      placeholder: "0.1.0, or a commit"
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform and Xcode
+      placeholder: "iOS 18.2 on iPhone 15, Xcode 26.1"
+  - type: input
+    id: device
+    attributes:
+      label: Device and firmware (if a device is involved)
+      placeholder: "Mevo+, AVR 0.39"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant log lines or errors. Check them for personal data first.
+      render: text
