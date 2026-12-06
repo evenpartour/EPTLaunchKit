@@ -142,7 +142,8 @@ public struct MevoCameraSetup: Equatable, Sendable {
     /// (refused by the device)".
     public var description: String {
         if finished { return "\(preset) camera setup finished" }
-        return "\(preset) camera setup unfinished at \(step ?? "?") (\(refused ? "refused by the device" : "no answer"))"
+        return
+            "\(preset) camera setup unfinished at \(step ?? "?") (\(refused ? "refused by the device" : "no answer"))"
     }
 }
 
@@ -224,9 +225,11 @@ public actor MevoConnection {
     ///   - armMemory: Remembers which hosts this app armed last (see `connect`).
     ///   - captureFrames: Publish every received frame on `frames` (identity payloads withheld).
     ///   - epoch: Unix seconds for the handshake's time sync.
-    public init(policy: MevoConnectionPolicy = .standard, clock: any MevoClock = MevoContinuousClock(),
-                armMemory: any MevoArmMemory = MevoDefaultsArmMemory(), captureFrames: Bool = false,
-                epoch: @escaping @Sendable () -> UInt32 = { UInt32(truncatingIfNeeded: Int(Date().timeIntervalSince1970)) }) {
+    public init(
+        policy: MevoConnectionPolicy = .standard, clock: any MevoClock = MevoContinuousClock(),
+        armMemory: any MevoArmMemory = MevoDefaultsArmMemory(), captureFrames: Bool = false,
+        epoch: @escaping @Sendable () -> UInt32 = { UInt32(truncatingIfNeeded: Int(Date().timeIntervalSince1970)) }
+    ) {
         self.policy = policy
         self.captureFrames = captureFrames
         self.armMemory = armMemory
@@ -237,9 +240,11 @@ public actor MevoConnection {
         // Unbounded: nothing is dropped. Their readers keep up (one line each).
         (unattached, unattachedSink) = AsyncStream.makeStream(bufferingPolicy: .unbounded)
         (frames, frameSink) = AsyncStream.makeStream(bufferingPolicy: .unbounded)
-        client = MevoClient(keepaliveInterval: policy.keepaliveInterval, operationTimeout: policy.operationTimeout,
-                            cameraTimeout: policy.cameraTimeout, epoch: epoch)
-        let wallOrigin = Date(), monoOrigin = clock.now()
+        client = MevoClient(
+            keepaliveInterval: policy.keepaliveInterval, operationTimeout: policy.operationTimeout,
+            cameraTimeout: policy.cameraTimeout, epoch: epoch)
+        let wallOrigin = Date()
+        let monoOrigin = clock.now()
         let wallClock: @Sendable (Duration) -> Date = { wallOrigin.addingTimeInterval(($0 - monoOrigin).seconds) }
         self.wallClock = wallClock
         assembler = MevoShotAssembler(wallClock: wallClock)
@@ -263,16 +268,20 @@ public actor MevoConnection {
         ended = nil
         generation += 1
         let gen = generation
-        client = MevoClient(keepaliveInterval: policy.keepaliveInterval, operationTimeout: policy.operationTimeout,
-                            cameraTimeout: policy.cameraTimeout, epoch: epoch)
+        client = MevoClient(
+            keepaliveInterval: policy.keepaliveInterval, operationTimeout: policy.operationTimeout,
+            cameraTimeout: policy.cameraTimeout, epoch: epoch)
         splitter = MevoFrameSplitter()
         unclaimed.removeAll()
         self.host = host
         emit(.connecting(host: host, port: port))
-        guard let nwPort = NWEndpoint.Port(rawValue: port) else { throw MevoConnectionError.connectFailed("port \(port)") }
+        guard let nwPort = NWEndpoint.Port(rawValue: port) else {
+            throw MevoConnectionError.connectFailed("port \(port)")
+        }
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true
-        let connection = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: NWParameters(tls: nil, tcp: tcp))
+        let connection = NWConnection(
+            host: NWEndpoint.Host(host), port: nwPort, using: NWParameters(tls: nil, tcp: tcp))
         self.connection = connection
         connection.stateUpdateHandler = { [weak self] state in
             Task { await self?.stateChanged(state, gen) }
@@ -295,7 +304,8 @@ public actor MevoConnection {
         }
         client.handshake()
         pump()
-        guard case .handshake(let handshake) = try await wait(for: { if case .handshake = $0 { true } else { false } }) else {
+        guard case .handshake(let handshake) = try await wait(for: { if case .handshake = $0 { true } else { false } })
+        else {
             throw MevoConnectionError.notConnected
         }
         if handshake.wasArmed {
@@ -305,12 +315,17 @@ public actor MevoConnection {
                 close(.inUseByAnotherApp, report: true)
                 throw MevoConnectionError.inUseByAnotherApp
             }
-            emit(.log(remembered ? "device still armed by this app: taking it back"
-                                 : "device armed by another app: taking it over as asked"))
+            emit(
+                .log(
+                    remembered
+                        ? "device still armed by this app: taking it back"
+                        : "device armed by another app: taking it over as asked"))
             emit(.takingOver(remembered: remembered))
         }
         emit(.connected(handshake))
-        Self.log.info("connected: \(handshake.modelName, privacy: .public) AVR \(handshake.avrVersion ?? "unknown", privacy: .public) DSP tag \(handshake.dspTag ?? "unknown", privacy: .public)")
+        Self.log.info(
+            "connected: \(handshake.modelName, privacy: .public) AVR \(handshake.avrVersion ?? "unknown", privacy: .public) DSP tag \(handshake.dspTag ?? "unknown", privacy: .public)"
+        )
         return handshake
     }
 
@@ -325,11 +340,16 @@ public actor MevoConnection {
         client.configure(settings)
         client.configureCamera(.warmup, then: settings.camera.preset, after: policy.cameraWarmup)
         if settings.camera != .standard {
-            emit(.log("camera warm-up in standard mode; the \(settings.camera.title) configuration follows in \(policy.cameraWarmup)"))
+            emit(
+                .log(
+                    "camera warm-up in standard mode; the \(settings.camera.title) configuration follows in \(policy.cameraWarmup)"
+                ))
         }
         pump()
         _ = try await wait(for: { $0 == .configured })
-        _ = try await wait(for: { if case .cameraConfigured = $0 { true } else if case .cameraSetupUnfinished = $0 { true } else { false } })
+        _ = try await wait(for: {
+            if case .cameraConfigured = $0 { true } else if case .cameraSetupUnfinished = $0 { true } else { false }
+        })
     }
 
     /// Arms the device. After a full configuration the Mevo+ may refuse for up to ~30 s; the arm
@@ -377,7 +397,9 @@ public actor MevoConnection {
     /// and after any loss reconnect with back-off. A device found in use by another app is retried
     /// only after `policy.inUseBackoff`; with `takeOver` it is taken over instead (see `connect`).
     /// A device this app armed and lost (a dropped connection) is always taken back.
-    public func run(host: String, port: UInt16 = 5100, settings: MevoSettings = MevoSettings(), takeOver: Bool = false) async {
+    public func run(host: String, port: UInt16 = 5100, settings: MevoSettings = MevoSettings(), takeOver: Bool = false)
+        async
+    {
         stopped = false
         var failures = 0
         // When the device last answered; the run's start counts as the first.
@@ -464,12 +486,16 @@ public actor MevoConnection {
         }
     }
 
-    private func received(_ bytes: [UInt8], at time: Duration, complete: Bool, failed: Bool, _ gen: Int, _ connection: NWConnection) {
+    private func received(
+        _ bytes: [UInt8], at time: Duration, complete: Bool, failed: Bool, _ gen: Int, _ connection: NWConnection
+    ) {
         guard gen == generation, ended == nil else { return }
         if !bytes.isEmpty {
             lastHeard = time
             for wire in splitter.feed(bytes) {
-                if captureFrames { frameSink.yield(MevoRawFrame(wire: wire, received: time, receivedAt: wallClock(time))) }
+                if captureFrames {
+                    frameSink.yield(MevoRawFrame(wire: wire, received: time, receivedAt: wallClock(time)))
+                }
                 client.receive(wire: wire, at: time)
             }
             pump(at: time)
@@ -533,7 +559,11 @@ public actor MevoConnection {
         }
         for (index, env) in envelopes.enumerated() {
             if case .unknown(let type) = env.message {
-                emit(.log(String(format: "unknown message type 0x%02X from %@, %d bytes", type, env.source.description, env.payload.count)))
+                emit(
+                    .log(
+                        String(
+                            format: "unknown message type 0x%02X from %@, %d bytes", type, env.source.description,
+                            env.payload.count)))
             }
             publish(assembler.observe(env, event: index == envelopes.count - 1 ? event : nil))
         }
@@ -550,7 +580,8 @@ public actor MevoConnection {
         case .cameraConfigured(let fusion):
             emit(.cameraSetup(MevoCameraSetup(preset: cameraPreset(fusion: fusion), finished: true)))
         case .cameraSetupUnfinished(let step, let fusion, let refused):
-            let setup = MevoCameraSetup(preset: cameraPreset(fusion: fusion), finished: false, step: step, refused: refused)
+            let setup = MevoCameraSetup(
+                preset: cameraPreset(fusion: fusion), finished: false, step: step, refused: refused)
             emit(.cameraSetup(setup))
             emit(.log("\(setup.description), continuing"))
         case .armed:
@@ -594,7 +625,9 @@ public actor MevoConnection {
         if let ended { throw ended }
         nextWaiterID += 1
         let id = nextWaiterID
-        return try await withCheckedThrowingContinuation { waiters.append(Waiter(id: id, match: match, continuation: $0)) }
+        return try await withCheckedThrowingContinuation {
+            waiters.append(Waiter(id: id, match: match, continuation: $0))
+        }
     }
 
     private func close(_ reason: MevoConnectionError, report: Bool, ifGeneration gen: Int) {

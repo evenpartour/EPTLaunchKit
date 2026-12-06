@@ -60,7 +60,9 @@ public struct MevoFlightResult: Equatable, Sendable, Codable {
         func i(_ o: Int) throws(MevoWireError) -> Int32 { try MevoCodec.int24(p, o) }
         let polyScale = try i(109)
         let ps = polyScale == 0 ? 1 : Double(polyScale)
-        var x: [Double] = [], y: [Double] = [], z: [Double] = []
+        var x: [Double] = []
+        var y: [Double] = []
+        var z: [Double] = []
         for k in 0 ..< 5 {
             x.append(Double(try i(112 + k * 3)) / ps)
             y.append(Double(try i(127 + k * 3)) / ps)
@@ -73,7 +75,8 @@ public struct MevoFlightResult: Equatable, Sendable, Codable {
             backspinRPM: try i(43), sidespinRPM: try i(46), riflespinRPM: try i(49),
             landingSpinRPM: [try i(52), try i(55), try i(58)], landingVelocity: [try s(61), try s(64), try s(67)],
             totalDistance: try s(70), rollDistance: try s(73), finalPosition: [try s(76), try s(79), try s(82)],
-            clubheadSpeed: try s(85), clubStrikeDirection: try s(88), clubAttackAngle: try s(91), clubheadSpeedPost: try s(94),
+            clubheadSpeed: try s(85), clubStrikeDirection: try s(88), clubAttackAngle: try s(91),
+            clubheadSpeedPost: try s(94),
             clubSwingPlaneTilt: try s(97), clubSwingPlaneRotation: try s(100), clubEffectiveLoft: try s(103),
             clubFaceAngle: try s(106), polyScale: polyScale, polyX: x, polyY: y, polyZ: z)
     }
@@ -113,7 +116,9 @@ public struct MevoFlightResultV1: Equatable, Sendable, Codable {
         func i(_ o: Int) throws(MevoWireError) -> Int32 { try MevoCodec.int24(p, o) }
         let polyScale = try i(46)
         let ps = polyScale == 0 ? 1 : max(Double(polyScale), 1)
-        var x: [Double] = [], y: [Double] = [], z: [Double] = []
+        var x: [Double] = []
+        var y: [Double] = []
+        var z: [Double] = []
         for k in 0 ..< 5 {
             x.append(Double(try i(49 + k * 3)) / ps)
             y.append(Double(try i(64 + k * 3)) / ps)
@@ -219,15 +224,22 @@ public struct MevoSpinResult: Equatable, Sendable, Codable {
             var bins: [Antenna] = []
             for bin in 0 ..< 3 {
                 let base = 1 + (group * 3 + bin) * 7
-                bins.append(Antenna(spinRPM: try h(base), peak: try MevoCodec.int24(p, base + 2, scale: 1000), snr: try h(base + 5)))
+                bins.append(
+                    Antenna(
+                        spinRPM: try h(base), peak: try MevoCodec.int24(p, base + 2, scale: 1000), snr: try h(base + 5))
+                )
             }
             antennas.append(bins)
         }
         return MevoSpinResult(
-            version: p[0], antennas: antennas, pmSpinRaw: try h(106), pmSpinFinal: try h(108), pmSpinConfidence: try h(110),
-            liftSpin: try h(112), spinValidateExpected: try h(114), spinValidateLow: try h(116), spinValidateHigh: try h(118),
-            spinValidateScaling: try h(120), spinMethod: p[122], spinFlags: try MevoCodec.int24(p, 123), launchSpin: try h(126),
-            amSpin: try h(128), pmSpin: try h(130), spinAxis: try MevoCodec.int16(p, 132, scale: 10), aodSpin: try h(134),
+            version: p[0], antennas: antennas, pmSpinRaw: try h(106), pmSpinFinal: try h(108),
+            pmSpinConfidence: try h(110),
+            liftSpin: try h(112), spinValidateExpected: try h(114), spinValidateLow: try h(116),
+            spinValidateHigh: try h(118),
+            spinValidateScaling: try h(120), spinMethod: p[122], spinFlags: try MevoCodec.int24(p, 123),
+            launchSpin: try h(126),
+            amSpin: try h(128), pmSpin: try h(130), spinAxis: try MevoCodec.int16(p, 132, scale: 10),
+            aodSpin: try h(134),
             pllSpin: try h(136))
     }
 }

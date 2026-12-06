@@ -37,7 +37,9 @@ public struct MevoGVPSplitter: Sendable {
     }
 
     /// MT_VIDEO_AVAILABLE's paths and shot GUID.
-    public static func videoAvailable(_ message: String) -> (guid: String?, absolutePath: String?, relativePath: String?)? {
+    public static func videoAvailable(_ message: String) -> (
+        guid: String?, absolutePath: String?, relativePath: String?
+    )? {
         guard let json = object(message), json["type"] as? String == "MT_VIDEO_AVAILABLE" else { return nil }
         return (json["guid"] as? String, json["absolutePath"] as? String, json["relativePath"] as? String)
     }

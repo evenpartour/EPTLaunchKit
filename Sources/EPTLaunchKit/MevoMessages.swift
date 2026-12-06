@@ -63,9 +63,11 @@ public enum MevoType {
     /// (SSID and password), Wi-Fi scan, calibration, sensor activation (a certificate), time sync
     /// (the host clock) and the AVR config. Their payloads are never kept, logged or recorded.
     public static func carriesIdentity(_ type: UInt8) -> Bool {
-        [status, devInfoRequest, devInfoResponse, prodInfo, dspQuery, dspQueryResponse, netConfig, wifiScan,
-         calParamRequest, calParamResponse, calDataRequest, calDataResponse, sensorActivation,
-         sensorActivationResponse, timeSync, avrConfigQuery, avrConfigResponse].contains(type)
+        [
+            status, devInfoRequest, devInfoResponse, prodInfo, dspQuery, dspQueryResponse, netConfig, wifiScan,
+            calParamRequest, calParamResponse, calDataRequest, calDataResponse, sensorActivation,
+            sensorActivationResponse, timeSync, avrConfigQuery, avrConfigResponse,
+        ].contains(type)
     }
 
     /// Bulk per-shot tracking data (speed profile, ball and club radar points), sent in pages.
@@ -202,18 +204,21 @@ public struct MevoCamConfig: Equatable, Sendable {
 
     /// ironsight's `CamConfig::warmup_preset`: 1024×768 at 20 fps, JPEG 80, streaming 1 fps,
     /// 1000/4000 ms ring buffer, every unused raw-camera field −1.
-    public static let warmup = MevoCamConfig(width: 1024, height: 768, quality: 80, framerate: 20, streamingFramerate: 1,
-                                             ringPreMS: 1000, ringPostMS: 4000, rawCameraMode: 0, fusion: false)
+    public static let warmup = MevoCamConfig(
+        width: 1024, height: 768, quality: 80, framerate: 20, streamingFramerate: 1,
+        ringPreMS: 1000, ringPostMS: 4000, rawCameraMode: 0, fusion: false)
 
     /// ironsight's `CamConfig::fusion_preset`: 1640×1232 JPEG Fusion at 10 fps (older firmware).
-    public static let fusion = MevoCamConfig(width: 1640, height: 1232, quality: 80, framerate: 10, streamingFramerate: 1,
-                                             ringPreMS: 1000, ringPostMS: 4000, rawCameraMode: 0, fusion: false)
+    public static let fusion = MevoCamConfig(
+        width: 1640, height: 1232, quality: 80, framerate: 10, streamingFramerate: 1,
+        ringPreMS: 1000, ringPostMS: 4000, rawCameraMode: 0, fusion: false)
 
     /// ironsight's `CamConfig::raw_fusion_preset`: 640×480 at 180 fps, raw camera mode 7, the Pi
     /// doing the Fusion processing (firmware BM17.04 and newer).
-    public static let rawFusion = MevoCamConfig(width: 640, height: 480, ev: -5, quality: 0, framerate: 180, streamingFramerate: 0,
-                                                ringPreMS: 100, ringPostMS: 200, rawCameraMode: 7, fusion: true,
-                                                rawShutterSpeedMax: 1, rawXOffset: 128, rawLivePreviewIntervalMS: 500)
+    public static let rawFusion = MevoCamConfig(
+        width: 640, height: 480, ev: -5, quality: 0, framerate: 180, streamingFramerate: 0,
+        ringPreMS: 100, ringPostMS: 200, rawCameraMode: 7, fusion: true,
+        rawShutterSpeedMax: 1, rawXOffset: 128, rawLivePreviewIntervalMS: 500)
 
     /// A Fusion preset (JPEG Fusion's resolution, or raw camera mode 7).
     public var isFusion: Bool { (width == 1640 && height == 1232) || rawCameraMode == 7 }
@@ -222,19 +227,19 @@ public struct MevoCamConfig: Equatable, Sendable {
         var b: [UInt8] = [0x33, 1]
         MevoCodec.append(int16: width, to: &b)
         MevoCodec.append(int16: height, to: &b)
-        MevoCodec.append(int16: 0, to: &b) // rotation
+        MevoCodec.append(int16: 0, to: &b)  // rotation
         MevoCodec.append(int16: ev, to: &b)
         b += [quality, framerate, streamingFramerate]
         MevoCodec.append(int16: ringPreMS, to: &b)
         MevoCodec.append(int16: ringPostMS, to: &b)
         b += [rawCameraMode, fusion ? 1 : 0]
         MevoCodec.append(float40: rawShutterSpeedMax, to: &b)
-        for _ in 0 ..< 4 { MevoCodec.append(int16: -1, to: &b) } // raw EV ROI x/y/w/h
+        for _ in 0 ..< 4 { MevoCodec.append(int16: -1, to: &b) }  // raw EV ROI x/y/w/h
         MevoCodec.append(int16: rawXOffset, to: &b)
-        b.append(0) // raw bin44
+        b.append(0)  // raw bin44
         MevoCodec.append(int16: rawLivePreviewIntervalMS, to: &b)
-        for _ in 0 ..< 3 { MevoCodec.append(int16: -1, to: &b) } // y offset, sub-sampling divs
-        MevoCodec.append(float40: -1, to: &b) // sub-sampling switch time offset
+        for _ in 0 ..< 3 { MevoCodec.append(int16: -1, to: &b) }  // y offset, sub-sampling divs
+        MevoCodec.append(float40: -1, to: &b)  // sub-sampling switch time offset
         MevoCodec.append(int16: -1, to: &b)
         MevoCodec.append(int16: -1, to: &b)
         return b
@@ -242,11 +247,12 @@ public struct MevoCamConfig: Equatable, Sendable {
 
     static func decode(_ p: [UInt8]) throws(MevoWireError) -> MevoCamConfig {
         try MevoCodec.check(p, 0, 52, "CamConfig")
-        return MevoCamConfig(width: try MevoCodec.int16(p, 2), height: try MevoCodec.int16(p, 4), ev: try MevoCodec.int16(p, 8),
-                             quality: p[10], framerate: p[11], streamingFramerate: p[12], ringPreMS: try MevoCodec.int16(p, 13),
-                             ringPostMS: try MevoCodec.int16(p, 15), rawCameraMode: p[17], fusion: p[18] != 0,
-                             rawShutterSpeedMax: try MevoCodec.float40(p, 19), rawXOffset: try MevoCodec.int16(p, 32),
-                             rawLivePreviewIntervalMS: try MevoCodec.int16(p, 35))
+        return MevoCamConfig(
+            width: try MevoCodec.int16(p, 2), height: try MevoCodec.int16(p, 4), ev: try MevoCodec.int16(p, 8),
+            quality: p[10], framerate: p[11], streamingFramerate: p[12], ringPreMS: try MevoCodec.int16(p, 13),
+            ringPostMS: try MevoCodec.int16(p, 15), rawCameraMode: p[17], fusion: p[18] != 0,
+            rawShutterSpeedMax: try MevoCodec.float40(p, 19), rawXOffset: try MevoCodec.int16(p, 32),
+            rawLivePreviewIntervalMS: try MevoCodec.int16(p, 35))
     }
 }
 
@@ -274,16 +280,20 @@ public struct MevoCamImageAvailable: Equatable, Sendable {
         }
         if size == 0x42 {
             guard p.count >= 67 else { return nil }
-            return MevoCamImageAvailable(streaming: p[1] & 1 != 0, fusion: p[2] & 1 != 0, video: p[2] & 2 != 0,
-                                         streamingTimestamp: text(p[3 ..< 35]), fusionTimestamp: text(p[35 ..< 67]))
+            return MevoCamImageAvailable(
+                streaming: p[1] & 1 != 0, fusion: p[2] & 1 != 0, video: p[2] & 2 != 0,
+                streamingTimestamp: text(p[3 ..< 35]), fusionTimestamp: text(p[35 ..< 67]))
         }
         let flags = p.count > 1 ? p[1] : 0
-        return MevoCamImageAvailable(streaming: flags & 1 != 0, fusion: false, video: false, streamingTimestamp: nil, fusionTimestamp: nil)
+        return MevoCamImageAvailable(
+            streaming: flags & 1 != 0, fusion: false, video: false, streamingTimestamp: nil, fusionTimestamp: nil)
     }
 
     /// "streaming yes, Fusion no, video no, streaming at …".
     public var summary: String {
-        var parts = ["streaming \(streaming ? "yes" : "no")", "Fusion \(fusion ? "yes" : "no")", "video \(video ? "yes" : "no")"]
+        var parts = [
+            "streaming \(streaming ? "yes" : "no")", "Fusion \(fusion ? "yes" : "no")", "video \(video ? "yes" : "no")",
+        ]
         if let streamingTimestamp { parts.append("streaming at \(streamingTimestamp)") }
         if let fusionTimestamp { parts.append("Fusion at \(fusionTimestamp)") }
         return parts.joined(separator: ", ")
@@ -345,16 +355,23 @@ public enum MevoCommand: Equatable, Sendable {
         case .avrConfig(let arm): [0x01, arm ? 0x01 : 0x00]
         case .paramRead(let id): [0x03, 0x00, 0x00, id]
         case .paramValue(let id, .int24(let value)):
-            { var b: [UInt8] = [0x06, 0x00, 0x00, id]; MevoCodec.append(int24: value, to: &b); return b }()
+            {
+                var b: [UInt8] = [0x06, 0x00, 0x00, id]; MevoCodec.append(int24: value, to: &b); return b
+            }()
         case .paramValue(let id, .float40(let value)):
-            { var b: [UInt8] = [0x08, 0x00, 0x00, id]; MevoCodec.append(float40: value, to: &b); return b }()
+            {
+                var b: [UInt8] = [0x08, 0x00, 0x00, id]; MevoCodec.append(float40: value, to: &b); return b
+            }()
         case .radarCal(let cal): cal.payload
         case .dspQuery, .configQuery, .avrConfigQuery, .devInfo, .shotDataAck, .shotResultRequest: []
         case .prodInfo(let sub): [0x01, sub]
         case .netConfig(let password): [0x01, password ? 0x08 : 0x00]
         case .calParam: [0x02, 0x00, 0x08]
         case .calDataFactory: [0x09, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0xA5]
-        case .timeSync(let epoch): { var b: [UInt8] = [0x08, 0x00]; MevoCodec.append(uint32: epoch, to: &b); return b + [0x00, 0x00, 0x01] }()
+        case .timeSync(let epoch):
+            {
+                var b: [UInt8] = [0x08, 0x00]; MevoCodec.append(uint32: epoch, to: &b); return b + [0x00, 0x00, 0x01]
+            }()
         case .camState(let state): [0x01, state]
         case .camConfig(let config): config.payload
         case .camConfigRequest: [0x02, 0x01, 0x05]
@@ -381,8 +398,9 @@ public struct MevoAvrStatus: Equatable, Sendable {
 
     static func decode(_ p: [UInt8]) throws(MevoWireError) -> MevoAvrStatus {
         try MevoCodec.check(p, 0, 25, "AvrStatus")
-        return MevoAvrStatus(state: p[1], temperature: try MevoCodec.float40(p, 10), tilt: try MevoCodec.float40(p, 15),
-                             roll: try MevoCodec.float40(p, 20))
+        return MevoAvrStatus(
+            state: p[1], temperature: try MevoCodec.float40(p, 10), tilt: try MevoCodec.float40(p, 15),
+            roll: try MevoCodec.float40(p, 20))
     }
 }
 
@@ -407,8 +425,9 @@ public struct MevoDspStatus: Equatable, Sendable {
         guard p[0] == 0x80 else { return MevoDspStatus(version: p[0], state: p[1]) }
         try MevoCodec.check(p, 0, 64, "DspStatus80")
         let power = try MevoCodec.int16(p, 61)
-        return MevoDspStatus(version: p[0], state: p[1], batteryPercent: Int(UInt8(truncatingIfNeeded: power >> 8)),
-                             externalPower: p[63] != 0, temperatureC: Double(try MevoCodec.int16(p, 40)) / 100)
+        return MevoDspStatus(
+            version: p[0], state: p[1], batteryPercent: Int(UInt8(truncatingIfNeeded: power >> 8)),
+            externalPower: p[63] != 0, temperatureC: Double(try MevoCodec.int16(p, 40)) / 100)
     }
 }
 
@@ -461,7 +480,9 @@ public struct MevoDevInfo: Equatable, Sendable {
         if words.count >= 3 {
             for i in 0 ... (words.count - 3) {
                 let (m, d, y) = (words[i], words[i + 1], words[i + 2])
-                if months.contains(m), d.count <= 2, let day = Int(d), (1 ... 31).contains(day), y.count == 4, y.allSatisfy(\.isNumber) {
+                if months.contains(m), d.count <= 2, let day = Int(d), (1 ... 31).contains(day), y.count == 4,
+                    y.allSatisfy(\.isNumber)
+                {
                     buildDate = "\(m) \(day) \(y)"
                     break
                 }
@@ -469,13 +490,16 @@ public struct MevoDevInfo: Equatable, Sendable {
         }
         let tag = words.lazy.compactMap { word -> String? in
             // Firmware tags look like two capitals then digits.digits; a tag can follow binary noise.
-            guard let range = word.range(of: #"[A-Z]{2}[0-9]+\.[0-9]+"#, options: .regularExpression) else { return nil }
+            guard let range = word.range(of: #"[A-Z]{2}[0-9]+\.[0-9]+"#, options: .regularExpression) else {
+                return nil
+            }
             return String(word[range])
         }.first
         let joined = words.joined(separator: " ")
-        return MevoDevInfo(version: version, buildDate: buildDate, firmwareTag: tag,
-                           model: joined.contains("FS Mevo") ? "FS Mevo" : nil,
-                           isXi: p.firstRange(of: Array("FS Xi".utf8)) != nil)
+        return MevoDevInfo(
+            version: version, buildDate: buildDate, firmwareTag: tag,
+            model: joined.contains("FS Mevo") ? "FS Mevo" : nil,
+            isXi: p.firstRange(of: Array("FS Xi".utf8)) != nil)
     }
 }
 
@@ -613,8 +637,9 @@ public struct MevoEnvelope: Equatable, Sendable {
     public init(wire: [UInt8], received: Duration) throws(MevoWireError) {
         let frame = try MevoFrame(wire: wire)
         let message = try MevoMessage.decode(frame)
-        self.init(source: frame.source, type: frame.type,
-                  payload: MevoType.carriesIdentity(frame.type) ? [] : frame.payload, message: message, received: received)
+        self.init(
+            source: frame.source, type: frame.type,
+            payload: MevoType.carriesIdentity(frame.type) ? [] : frame.payload, message: message, received: received)
     }
 
     /// For logs: "AVR 0xE5 12 B" (never the payload of an identity frame, which is not kept).

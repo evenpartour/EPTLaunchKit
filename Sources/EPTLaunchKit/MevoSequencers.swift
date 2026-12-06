@@ -63,7 +63,9 @@ public struct MevoDspSync: Equatable, Sendable {
 /// StatusPoll → DSP query (optional: a refusal or 2 s of silence moves on) → device info →
 /// product info ×3 (sub 0x00, 0x08, 0x09) → config query.
 struct MevoDspSequencer {
-    enum Step { case waitStatus, waitDspQuery, waitDevInfo, waitProdInfo0, waitProdInfo1, waitProdInfo2, waitConfig, done }
+    enum Step {
+        case waitStatus, waitDspQuery, waitDevInfo, waitProdInfo0, waitProdInfo1, waitProdInfo2, waitConfig, done
+    }
 
     private(set) var step = Step.waitStatus
     private var status: MevoDspStatus?
@@ -96,7 +98,8 @@ struct MevoDspSequencer {
 
     mutating func feed(_ env: MevoEnvelope, _ now: Duration) -> [MevoAction] {
         if step == .waitDspQuery, env.source == .dsp, case .configNack(let nack) = env.message,
-           nack.command == MevoType.dspQuery & 0x7F {
+            nack.command == MevoType.dspQuery & 0x7F
+        {
             return skipDspQuery()
         }
         if MevoSeq.shouldSkipWithModeAck(env, expecting: .dsp) { return [] }
@@ -201,7 +204,8 @@ struct MevoAvrSequencer {
 
     mutating func feed(_ env: MevoEnvelope, _ now: Duration) -> [MevoAction] {
         if step == .waitStatus1 || step == .waitStatus2, env.source == .avr, case .configNack(let nack) = env.message,
-           nack.command == MevoType.status & 0x7F {
+            nack.command == MevoType.status & 0x7F
+        {
             if repollAt == nil { repollAt = now + MevoSeq.statusRepollInterval }
             return []
         }
@@ -273,7 +277,11 @@ public struct MevoPiSync: Equatable, Sendable {
 /// StatusPoll → device info → param read 0x0A → camera config request ×2 → network config ×2
 /// (SSID, password; required by the sequence, never decoded) → param reads 01 07 08 09 06 0B 03 04 05.
 struct MevoPiSequencer {
-    enum Step: Equatable { case waitStatus, waitDevInfo, waitParam0A, waitCamConfig1, waitCamConfig2, waitNetConfig, waitNetConfigPassword, waitParams(Int), done }
+    enum Step: Equatable {
+        case waitStatus, waitDevInfo, waitParam0A, waitCamConfig1, waitCamConfig2, waitNetConfig, waitNetConfigPassword
+        case waitParams(Int)
+        case done
+    }
 
     static let paramIDs: [UInt8] = [0x01, 0x07, 0x08, 0x09, 0x06, 0x0B, 0x03, 0x04, 0x05]
 
@@ -346,9 +354,11 @@ public struct MevoSettings: Equatable, Sendable, Codable {
     public var camera: MevoCameraMode
 
     /// Settings; the defaults are limited flight with a standard ball, the ball 2438 mm (8 ft) away.
-    public init(mode: UInt8 = MevoMode.limitedFlight, ballType: UInt8 = 0, trackFraction: Double = 1.0,
-                teeHeightM: Double = 0.0381, radarCal: MevoRadarCal = MevoRadarCal(rangeMM: 2438, heightMM: 25),
-                camera: MevoCameraMode = .standard) {
+    public init(
+        mode: UInt8 = MevoMode.limitedFlight, ballType: UInt8 = 0, trackFraction: Double = 1.0,
+        teeHeightM: Double = 0.0381, radarCal: MevoRadarCal = MevoRadarCal(rangeMM: 2438, heightMM: 25),
+        camera: MevoCameraMode = .standard
+    ) {
         self.mode = mode
         self.ballType = ballType
         self.trackFraction = trackFraction
@@ -369,8 +379,10 @@ public struct MevoSettings: Equatable, Sendable, Codable {
     }
 
     var avr: MevoAvrSettings {
-        MevoAvrSettings(mode: mode, params: [(0x06, .int24(Int32(ballType))), (0x0F, .float40(trackFraction)), (0x26, .float40(teeHeightM))],
-                        radarCal: radarCal)
+        MevoAvrSettings(
+            mode: mode,
+            params: [(0x06, .int24(Int32(ballType))), (0x0F, .float40(trackFraction)), (0x26, .float40(teeHeightM))],
+            radarCal: radarCal)
     }
 }
 
@@ -386,7 +398,12 @@ struct MevoAvrSettings: Sendable {
 
 /// B0 `[01 00]` gate → each param write then B0 `[01 00]` → mode set, echo, B0 → radar cal, echo, B0.
 struct MevoAvrConfigSequencer {
-    enum Step: Equatable { case waitGateAck, waitParamAck(Int), waitParamCommit(Int), waitModeEcho, waitModeCommit, waitRadarEcho, waitRadarCommit, done }
+    enum Step: Equatable {
+        case waitGateAck
+        case waitParamAck(Int)
+        case waitParamCommit(Int)
+        case waitModeEcho, waitModeCommit, waitRadarEcho, waitRadarCommit, done
+    }
 
     private(set) var step = Step.waitGateAck
     private let settings: MevoAvrSettings
@@ -486,7 +503,9 @@ struct MevoCameraConfigSequencer {
     }
 
     mutating func feed(_ env: MevoEnvelope, _ now: Duration) -> [MevoAction] {
-        if case .configNack(let nack) = env.message, env.source == .pi, nack.command == sentType, !isRefused, !isComplete {
+        if case .configNack(let nack) = env.message, env.source == .pi, nack.command == sentType, !isRefused,
+            !isComplete
+        {
             refusal = env
             isRefused = true
             return []
@@ -548,7 +567,11 @@ struct MevoDisarmSequencer {
 /// BM17.04 sends the text first). A 0x94 restarts from the DSP poll: after a full configuration the
 /// Mevo+ can refuse the arm for up to ~30 s. The operation timeout bounds the retries.
 struct MevoArmSequencer {
-    enum Step: Equatable { case waitDspStatus, waitAvrStatus, waitArmAck, waitPiAndArmed(pi: Bool, armed: Bool), done }
+    enum Step: Equatable {
+        case waitDspStatus, waitAvrStatus, waitArmAck
+        case waitPiAndArmed(pi: Bool, armed: Bool)
+        case done
+    }
 
     private(set) var step = Step.waitDspStatus
     private(set) var refusals = 0

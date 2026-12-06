@@ -4,6 +4,7 @@
 // `FakeDevice::mevo_plus()`. Every identity value in them is FakeDevice's made-up one.
 
 import Foundation
+
 @testable import EPTLaunchKit
 
 struct Vectors: Decodable, Sendable {
@@ -51,7 +52,8 @@ struct Vectors: Decodable, Sendable {
     var fixtures: [Fixture]
     var transcripts: [Transcript]
 
-    static let url = Bundle.module.url(forResource: "ironsight-vectors", withExtension: "json", subdirectory: "Fixtures")!
+    static let url = Bundle.module.url(
+        forResource: "ironsight-vectors", withExtension: "json", subdirectory: "Fixtures")!
 
     private static let loaded = Result { try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: url)) }
 

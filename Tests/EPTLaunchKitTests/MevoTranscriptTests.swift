@@ -6,12 +6,15 @@
 
 import Foundation
 import Testing
+
 @testable import EPTLaunchKit
 
 @Suite("Mevo+ client against ironsight transcripts") struct MevoTranscriptTests {
-    static let names = ["full_session", "armed_on_connect", "pi_first_armed", "arm_refused", "startup_repoll",
-                        "camera_readback_ignored", "camera_start_refused", "missing_idle", "slow_idle", "watchdog",
-                        "revised_d4", "unsolicited_during_shot", "mode_change"]
+    static let names = [
+        "full_session", "armed_on_connect", "pi_first_armed", "arm_refused", "startup_repoll",
+        "camera_readback_ignored", "camera_start_refused", "missing_idle", "slow_idle", "watchdog",
+        "revised_d4", "unsolicited_during_shot", "mode_change",
+    ]
 
     @Test func everyTranscriptIsCovered() throws {
         #expect(try Vectors.shared.transcripts.map(\.name) == Self.names)
@@ -50,8 +53,13 @@ import Testing
             let sent = client.outbox.map(Self.masked)
             client.outbox.removeAll()
             let expectedSent = (step?.sent ?? []).map { Self.masked(try! MevoFrame(wire: [UInt8](mevoHex: $0)!)) }
-            #expect(sent == expectedSent, "\(name) poll \(poll) at \(t) ms: sent \(sent.map(Self.describe)) vs \(expectedSent.map(Self.describe))")
-            #expect(event.map(Self.name) == step?.event, "\(name) poll \(poll): event \(event.map(Self.name) ?? "none") vs \(step?.event ?? "none")")
+            #expect(
+                sent == expectedSent,
+                "\(name) poll \(poll) at \(t) ms: sent \(sent.map(Self.describe)) vs \(expectedSent.map(Self.describe))"
+            )
+            #expect(
+                event.map(Self.name) == step?.event,
+                "\(name) poll \(poll): event \(event.map(Self.name) ?? "none") vs \(step?.event ?? "none")")
             if sent != expectedSent || event.map(Self.name) != step?.event { return }
             if event == nil { t += 1 }
         }
@@ -87,7 +95,9 @@ import Testing
         case .shotDatum(.early): "datum:E8"
         case .shotDatum(.club): "datum:ED"
         case .shotDatum(.spin): "datum:EF"
-        case .shotComplete(let data): "shotComplete:" + (data.flight != nil ? "D4" : "") + (data.club != nil ? "ED" : "") + (data.spin != nil ? "EF" : "")
+        case .shotComplete(let data):
+            "shotComplete:" + (data.flight != nil ? "D4" : "") + (data.club != nil ? "ED" : "")
+                + (data.spin != nil ? "EF" : "")
         case .keepalive: "keepalive"
         case .cameraSetupUnfinished(let step, _, let refused): "cameraUnfinished:\(step):\(refused)"
         case .message(let env): String(format: "message:%02X", env.type)
