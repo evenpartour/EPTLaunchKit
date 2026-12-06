@@ -170,10 +170,12 @@ public struct MevoClient: Sendable {
     private let epoch: @Sendable () -> UInt32
 
     /// - Parameter epoch: Unix seconds for the handshake's time sync.
-    public init(keepaliveInterval: Duration = MevoClient.defaultKeepaliveInterval,
-                operationTimeout: Duration = MevoClient.defaultOperationTimeout,
-                cameraTimeout: Duration = MevoClient.cameraSetupTimeout,
-                epoch: @escaping @Sendable () -> UInt32 = { UInt32(truncatingIfNeeded: Int(Date().timeIntervalSince1970)) }) {
+    public init(
+        keepaliveInterval: Duration = MevoClient.defaultKeepaliveInterval,
+        operationTimeout: Duration = MevoClient.defaultOperationTimeout,
+        cameraTimeout: Duration = MevoClient.cameraSetupTimeout,
+        epoch: @escaping @Sendable () -> UInt32 = { UInt32(truncatingIfNeeded: Int(Date().timeIntervalSince1970)) }
+    ) {
         self.keepaliveInterval = keepaliveInterval
         self.operationTimeout = operationTimeout
         self.cameraTimeout = cameraTimeout
@@ -207,8 +209,10 @@ public struct MevoClient: Sendable {
     /// sent (ironsight's 15 s warm-up), at the first moment the client is idle and no shot is in
     /// progress, followed by an arm; it reports `cameraConfigured(fusion:)` or
     /// `cameraSetupUnfinished` like any camera configuration. It is not retried.
-    public mutating func configureCamera(_ config: MevoCamConfig = .warmup, then followUp: MevoCamConfig? = nil,
-                                         after: Duration = MevoCameraMode.warmup) {
+    public mutating func configureCamera(
+        _ config: MevoCamConfig = .warmup, then followUp: MevoCamConfig? = nil,
+        after: Duration = MevoCameraMode.warmup
+    ) {
         queue.append(.configureCamera(config, followUp: followUp.map { CameraFollowUp(config: $0, after: after) }))
     }
 
@@ -294,7 +298,9 @@ public struct MevoClient: Sendable {
         }
 
         // 4. Queue a keepalive when due (not between TRIGGER and PROCESSED).
-        if keepaliveEnabled, !keepaliveQueued, !shotInProgress, let last = lastKeepalive, now - last >= keepaliveInterval {
+        if keepaliveEnabled, !keepaliveQueued, !shotInProgress, let last = lastKeepalive,
+            now - last >= keepaliveInterval
+        {
             queue.append(.keepalive)
             keepaliveQueued = true
         }

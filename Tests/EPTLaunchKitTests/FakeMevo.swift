@@ -3,6 +3,7 @@
 // value it sends (serial, Wi-Fi name and password) is made up.
 
 import Foundation
+
 @testable import EPTLaunchKit
 
 struct FakeMevo: Sendable {
@@ -84,7 +85,13 @@ struct FakeMevo: Sendable {
             }
         }
         switch (f.destination, f.type) {
-        case (.dsp, 0xAA): return [reply(.dsp, 0xAA, dspStatus ?? Self.dspStatus(battery: 87, temperature: 31.0, externalPower: false, state: armed ? 6 : 0))]
+        case (.dsp, 0xAA):
+            return [
+                reply(
+                    .dsp, 0xAA,
+                    dspStatus
+                        ?? Self.dspStatus(battery: 87, temperature: 31.0, externalPower: false, state: armed ? 6 : 0))
+            ]
         case (.avr, 0xAA): return [reply(.avr, 0xAA, Self.avrStatus())]
         case (.pi, 0xAA): return [reply(.pi, 0xAA, [0x01, 0x00])]
         case (.avr, 0xB0):
@@ -119,7 +126,8 @@ struct FakeMevo: Sendable {
             r[0] = 0x44
             return [reply(f.destination, 0xA0, r)]
         case (.avr, 0x67): return [reply(.avr, 0xE7, Self.devInfo(["1.23    FSCOPE", "Feb  3 2024", "12:00:00"]))]
-        case (.avr, 0xBE), (.pi, 0xBE): return [reply(f.destination, 0xBF, [0x06, 0x00, 0x00, p.count > 3 ? p[3] : 0, 0, 0, 0])]
+        case (.avr, 0xBE), (.pi, 0xBE):
+            return [reply(f.destination, 0xBF, [0x06, 0x00, 0x00, p.count > 3 ? p[3] : 0, 0, 0, 0])]
         case (.avr, 0xBF), (.pi, 0xBF): return [reply(f.destination, 0x95, [0x02, f.destination.rawValue, 0x3F])]
         case (.avr, 0xD2): return [reply(.avr, 0xD3, [UInt8](repeating: 0, count: 16))]
         case (.avr, 0xD0): return [reply(.avr, 0xD1, [UInt8](repeating: 0, count: 171))]
@@ -191,7 +199,9 @@ struct FakeShot: Sendable {
     var clubReply: [UInt8]
 
     init(triggerMS: Int = 63, results: [(UInt8, [UInt8])], clubReply: [UInt8], idle: Bool = true) {
-        func avr(_ type: UInt8, _ payload: [UInt8]) -> MevoFrame { MevoFrame(destination: .app, source: .avr, type: type, payload: payload) }
+        func avr(_ type: UInt8, _ payload: [UInt8]) -> MevoFrame {
+            MevoFrame(destination: .app, source: .avr, type: type, payload: payload)
+        }
         frames = [avr(0xE5, FakeMevo.shotText("BALL TRIGGER: \(triggerMS) ms"))]
         frames += results.map { avr($0.0, $0.1) }
         frames.append(avr(0xE5, FakeMevo.shotText("PROCESSED")))
@@ -206,9 +216,12 @@ struct FakeShot: Sendable {
     /// same layouts).
     static func fullSwing() throws -> FakeShot {
         let f = try Vectors.shared
-        return FakeShot(results: [(0xE8, f.payload("XI_SHOT_E8")), (0xD4, f.payload("XI_SHOT_D4")),
-                                  (0xED, f.payload("XI_SHOT_ED")), (0xEF, f.payload("XI_SHOT_EF"))],
-                        clubReply: f.payload("XI_SHOT_ED"))
+        return FakeShot(
+            results: [
+                (0xE8, f.payload("XI_SHOT_E8")), (0xD4, f.payload("XI_SHOT_D4")),
+                (0xED, f.payload("XI_SHOT_ED")), (0xEF, f.payload("XI_SHOT_EF")),
+            ],
+            clubReply: f.payload("XI_SHOT_ED"))
     }
 }
 

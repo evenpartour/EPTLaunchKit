@@ -1,0 +1,16 @@
+#!/bin/sh
+# Adds your "Signed-off-by:" line to every commit message, so you never forget it.
+# Install once, from the top of the repository:
+#   git config core.hooksPath Tools/hooks
+# Your name and email come from `git config user.name` and `git config user.email`.
+
+case "$2" in
+    merge|squash) exit 0 ;;
+esac
+
+name="$(git config user.name)"
+email="$(git config user.email)"
+[ -n "$name" ] && [ -n "$email" ] || exit 0
+
+git interpret-trailers --in-place --if-exists doNothing \
+    --trailer "Signed-off-by: $name <$email>" "$1"

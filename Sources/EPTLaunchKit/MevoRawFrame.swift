@@ -70,18 +70,23 @@ public struct MevoRawFrame: Equatable, Sendable {
         case .shotText(let text): return "shot text \"\(text)\""
         case .text(let text): return "text \"\(text)\""
         case .flightResult(let r):
-            return "flight #\(r.total): ball \(f(r.launchSpeed)) m/s, launch \(f(r.launchElevation))° az \(f(r.launchAzimuth))°, carry \(f(r.carryDistance)) m, spin \(r.backspinRPM)/\(r.sidespinRPM) rpm, club \(f(r.clubheadSpeed)) m/s"
+            return
+                "flight #\(r.total): ball \(f(r.launchSpeed)) m/s, launch \(f(r.launchElevation))° az \(f(r.launchAzimuth))°, carry \(f(r.carryDistance)) m, spin \(r.backspinRPM)/\(r.sidespinRPM) rpm, club \(f(r.clubheadSpeed)) m/s"
         case .flightResultV1(let r):
-            return "early #\(r.total): ball \(f(r.ballVelocity)) m/s, club \(f(r.clubVelocity)) m/s, launch \(f(r.elevation))°, carry \(f(r.distance)) m"
+            return
+                "early #\(r.total): ball \(f(r.ballVelocity)) m/s, club \(f(r.clubVelocity)) m/s, launch \(f(r.elevation))°, carry \(f(r.distance)) m"
         case .clubResult(let r):
-            return "club \(f(r.preClubSpeed)) m/s (\(f(r.preClubSpeed * 2.236_936_29)) mph), path \(f(r.strikeDirection))°, face \(f(r.faceAngle))°, AOA \(f(r.attackAngle))°, loft \(f(r.dynamicLoft))°, smash \(f(r.smashFactor, 2))"
+            return
+                "club \(f(r.preClubSpeed)) m/s (\(f(r.preClubSpeed * 2.236_936_29)) mph), path \(f(r.strikeDirection))°, face \(f(r.faceAngle))°, AOA \(f(r.attackAngle))°, loft \(f(r.dynamicLoft))°, smash \(f(r.smashFactor, 2))"
         case .spinResult(let r): return "spin \(r.pmSpinFinal) rpm, axis \(f(r.spinAxis))°"
         case .configAck(let a): return String(format: "ack of 0x%02X", a.command)
         case .configNack(let a): return String(format: "refused 0x%02X", a.command)
         case .modeAck: return "mode ack"
         case .modeSet(let mode): return "mode set \(mode)"
         case .camState(let state): return "camera state \(state)"
-        case .camConfig(let c): return "camera config \(c.width)x\(c.height) at \(c.framerate) fps, raw mode \(c.rawCameraMode), fusion \(c.fusion)"
+        case .camConfig(let c):
+            return
+                "camera config \(c.width)x\(c.height) at \(c.framerate) fps, raw mode \(c.rawCameraMode), fusion \(c.fusion)"
         case .paramValue(let id, let value): return String(format: "param 0x%02X = ", id) + "\(value)"
         case .radarCal(let cal): return "radar cal \(cal.rangeMM) mm, surface \(cal.heightMM) mm"
         case .dspDebug: return "DSP debug"
@@ -89,7 +94,8 @@ public struct MevoRawFrame: Equatable, Sendable {
             if type == MevoType.camImageAvailable, let notice = MevoCamImageAvailable.decode(payload) {
                 return "camera image available: \(notice.summary)"
             }
-            return String(format: "type 0x%02X not decoded", type) + (MevoType.isBulkShotData(type) ? " (bulk tracking data)" : "")
+            return String(format: "type 0x%02X not decoded", type)
+                + (MevoType.isBulkShotData(type) ? " (bulk tracking data)" : "")
         default: return "\(message)"
         }
     }

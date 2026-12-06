@@ -157,24 +157,28 @@ public struct MevoShotAssembler: Sendable {
     public mutating func observe(_ env: MevoEnvelope?, event: MevoClientEvent?) -> [MevoShotRecord] {
         var out: [MevoShotRecord] = []
         if let env {
-            let message = MevoShotMessage(source: env.source, type: env.type, payload: env.payload, message: env.message,
-                                          received: env.received, receivedAt: wallClock(env.received))
+            let message = MevoShotMessage(
+                source: env.source, type: env.type, payload: env.payload, message: env.message,
+                received: env.received, receivedAt: wallClock(env.received))
             if case .shotText(let text) = env.message, text.isBallTrigger {
                 if var open = current {
                     open.state = .endedByNextTrigger
                     out.append(open)
                 }
                 count += 1
-                current = MevoShotRecord(id: UUID(), number: count, triggerText: text, triggered: env.received,
-                                   triggeredAt: message.receivedAt, messages: [message], revision: 0, state: .open,
-                                   settings: settings)
+                current = MevoShotRecord(
+                    id: UUID(), number: count, triggerText: text, triggered: env.received,
+                    triggeredAt: message.receivedAt, messages: [message], revision: 0, state: .open,
+                    settings: settings)
                 out.append(current!)
             } else if current == nil, message.isClubData,
-                      lastShotEnded.map({ env.received - $0 >= Self.lateWindow }) ?? true {
+                lastShotEnded.map({ env.received - $0 >= Self.lateWindow }) ?? true
+            {
                 count += 1
-                var shot = MevoShotRecord(id: UUID(), number: count, triggerText: "", triggered: env.received,
-                                          triggeredAt: message.receivedAt, messages: [message], revision: 0, state: .open,
-                                          settings: settings)
+                var shot = MevoShotRecord(
+                    id: UUID(), number: count, triggerText: "", triggered: env.received,
+                    triggeredAt: message.receivedAt, messages: [message], revision: 0, state: .open,
+                    settings: settings)
                 shot.trigger = .club
                 lastClubMessage = env.received
                 if let datum = message.datum {
@@ -216,7 +220,9 @@ public struct MevoShotAssembler: Sendable {
 
     /// Ends a club-only shot that has had no club message for `clubOnlySettle`.
     public mutating func tick(now: Duration) -> MevoShotRecord? {
-        guard var shot = current, shot.isClubOnly, let last = lastClubMessage, now - last >= Self.clubOnlySettle else { return nil }
+        guard var shot = current, shot.isClubOnly, let last = lastClubMessage, now - last >= Self.clubOnlySettle else {
+            return nil
+        }
         shot.state = .settled
         current = nil
         lastShotEnded = now

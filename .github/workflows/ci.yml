@@ -1,3 +1,6 @@
+# The checks every pull request must pass. Each job's name is what you see on the pull request;
+# CONTRIBUTING.md ("What the checks do") explains each one and how to fix it.
+
 name: CI
 
 on:
@@ -5,14 +8,117 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  test:
+  build-test:
+    name: Build and test
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - name: Swift version
         run: swift --version
-      - name: Build
-        run: swift build
-      - name: Test
-        run: swift test
+      - name: Build (warnings are errors)
+        run: |
+          if ! swift build -Xswiftc -warnings-as-errors; then
+            echo "::error::The build failed. Run 'swift build -Xswiftc -warnings-as-errors' on your Mac, fix every error and warning it prints, commit and push again."
+            exit 1
+          fi
+      - name: Test (warnings are errors)
+        run: |
+          if ! swift test -Xswiftc -warnings-as-errors; then
+            echo "::error::A test failed (or the tests have a warning). Run 'swift test -Xswiftc -warnings-as-errors' on your Mac, look for the failing test or warning above, fix it, commit and push again."
+            exit 1
+          fi
+
+  apple-platforms:
+    name: Build for ${{ matrix.platform }}
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [iOS, tvOS]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode version
+        run: xcodebuild -version
+      - name: Build for ${{ matrix.platform }} (warnings are errors)
+        run: |
+          if ! xcodebuild build \
+              -scheme EPTLaunchKit \
+              -destination "generic/platform=${{ matrix.platform }}" \
+              -derivedDataPath .build/xcode \
+              CODE_SIGNING_ALLOWED=NO \
+              SWIFT_TREAT_WARNINGS_AS_ERRORS=YES \
+              GCC_TREAT_WARNINGS_AS_ERRORS=YES; then
+            echo "::error::The ${{ matrix.platform }} build failed. Usually this is code that only exists on macOS (an AppKit type, a macOS-only API). Look for 'error:' above, wrap that code in '#if os(macOS)' or use an API every platform has, and push again."
+            exit 1
+          fi
+
+  api-compatibility:
+    name: API compatibility
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the full history and tags, to compare with the last release
+      - name: Compare the public API with the last release
+        run: |
+          tag="$(git describe --tags --abbrev=0 2>/dev/null || true)"
+          if [ -z "$tag" ]; then
+            echo "No release tag yet, so there is nothing to compare with. Skipping."
+            exit 0
+          fi
+          echo "Comparing the public API with release $tag."
+          if swift package diagnose-api-breaking-changes "$tag"; then
+            echo "The public API is compatible with $tag."
+            exit 0
+          fi
+          # A breaking change is allowed in a 0.x minor release, but it must be announced.
+          if awk '/^## /{u = /^## Unreleased/} u' CHANGELOG.md | grep -q '\*\*Breaking\*\*'; then
+            echo "::warning::This breaks code written for $tag. CHANGELOG.md announces it under Unreleased, so the check passes; the next release must be a new minor version."
+            exit 0
+          fi
+          echo "::error::This change breaks code written for release $tag (see the list above). If you didn't mean to, keep the old names and signatures and add new ones beside them. If the break is on purpose, add a line starting with '**Breaking**' under '## Unreleased' in CHANGELOG.md saying what changed and what users should do, and push again."
+          exit 1
+
+  formatting:
+    name: Formatting
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: swift format version
+        run: swift format --version
+      - name: Check the formatting
+        run: |
+          if ! swift format lint --strict --recursive Sources Tests; then
+            echo "::error::Some code isn't formatted the project's way (see the lines above). Run 'swift format --in-place --recursive Sources Tests' on your Mac, check the tests still pass, commit and push again."
+            exit 1
+          fi
+
+  privacy:
+    name: Privacy scan
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Look for personal data
+        run: Tools/privacy-scan.sh
+
+  sign-off:
+    name: Sign-off (DCO)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check every commit is signed off
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: Tools/dco-check.sh "$BASE_SHA" "$HEAD_SHA"

@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- visionOS dropped from the supported platforms: the package supports iOS 18, macOS 15 and tvOS 18.
+  Swift Package Manager may still build it for visionOS, but nobody tests it there.
+- Contribution docs: CONTRIBUTING.md, a Code of Conduct (Contributor Covenant 2.1), SECURITY.md,
+  issue and pull request templates.
+- CI checks on every pull request: build and test with warnings as errors, iOS and tvOS builds,
+  API compatibility with the last release, formatting (`swift format`, config in `.swift-format`),
+  a privacy scan (`Tools/privacy-scan.sh`) and a sign-off (DCO) check (`Tools/dco-check.sh`).
+- The code is formatted with `swift format` (layout only, no behaviour change).
+
 ## 0.1.0 (2026-12-06)
 
 First release: a Swift port of [ironsight](https://github.com/divotmaker/ironsight)'s Mevo+ client

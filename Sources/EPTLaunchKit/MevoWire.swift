@@ -43,11 +43,15 @@ public enum MevoWireError: Error, Equatable, Sendable, CustomStringConvertible {
         case .frameTooShort(let length): "frame too short (\(length) bytes, minimum 7)"
         case .missingStart(let got): String(format: "missing start marker (got 0x%02X)", got)
         case .missingEnd: "missing end marker"
-        case .invalidEscape(let code, let offset): String(format: "invalid escape 0xFD 0x%02X at offset %d", code, offset)
-        case .checksumMismatch(let expected, let computed): String(format: "checksum mismatch (expected 0x%04X, computed 0x%04X)", expected, computed)
+        case .invalidEscape(let code, let offset):
+            String(format: "invalid escape 0xFD 0x%02X at offset %d", code, offset)
+        case .checksumMismatch(let expected, let computed):
+            String(format: "checksum mismatch (expected 0x%04X, computed 0x%04X)", expected, computed)
         case .unknownBusAddress(let address): String(format: "unknown bus address 0x%02X", address)
-        case .payloadTooShort(let message, let need, let got): "payload too short for \(message): need \(need) bytes, got \(got)"
-        case .unexpectedLength(let message, let expected, let got): "unexpected payload length for \(message): expected \(expected), got \(got)"
+        case .payloadTooShort(let message, let need, let got):
+            "payload too short for \(message): need \(need) bytes, got \(got)"
+        case .unexpectedLength(let message, let expected, let got):
+            "unexpected payload length for \(message): expected \(expected), got \(got)"
         }
     }
 }
@@ -63,7 +67,8 @@ public enum MevoCodec {
     }
 
     /// An unsigned 16-bit integer at `offset`.
-    public static func uint16(_ data: [UInt8], _ offset: Int, _ name: String = "UINT16") throws(MevoWireError) -> UInt16 {
+    public static func uint16(_ data: [UInt8], _ offset: Int, _ name: String = "UINT16") throws(MevoWireError) -> UInt16
+    {
         try check(data, offset, 2, name)
         return UInt16(data[offset]) << 8 | UInt16(data[offset + 1])
     }
@@ -76,14 +81,18 @@ public enum MevoCodec {
     }
 
     /// An unsigned 32-bit integer at `offset`.
-    public static func uint32(_ data: [UInt8], _ offset: Int, _ name: String = "UINT32") throws(MevoWireError) -> UInt32 {
+    public static func uint32(_ data: [UInt8], _ offset: Int, _ name: String = "UINT32") throws(MevoWireError) -> UInt32
+    {
         try check(data, offset, 4, name)
-        return UInt32(data[offset]) << 24 | UInt32(data[offset + 1]) << 16 | UInt32(data[offset + 2]) << 8 | UInt32(data[offset + 3])
+        return UInt32(data[offset]) << 24 | UInt32(data[offset + 1]) << 16 | UInt32(data[offset + 2]) << 8
+            | UInt32(data[offset + 3])
     }
 
     /// FLOAT40: `[exp_hi exp_lo mant_hi mant_mid mant_lo]`, value = mantissa · 2^(exponent − 23), with
     /// a signed 16-bit exponent and a signed 24-bit mantissa. Zero is five zero bytes.
-    public static func float40(_ data: [UInt8], _ offset: Int, _ name: String = "FLOAT40") throws(MevoWireError) -> Double {
+    public static func float40(_ data: [UInt8], _ offset: Int, _ name: String = "FLOAT40") throws(MevoWireError)
+        -> Double
+    {
         try check(data, offset, 5, name)
         let exponent = try int16(data, offset)
         let mantissa = try int24(data, offset + 2)
@@ -199,9 +208,13 @@ public struct MevoFrame: Equatable, Sendable {
         let received = UInt16(unstuffed[n - 2].byte) << 8 | UInt16(unstuffed[n - 1].byte)
         let computed = interior[..<unstuffed[n - 2].offset].reduce(UInt16(0)) { $0 &+ UInt16($1) }
         guard received == computed else { throw .checksumMismatch(expected: received, computed: computed) }
-        guard let destination = MevoBus(rawValue: unstuffed[0].byte) else { throw .unknownBusAddress(unstuffed[0].byte) }
+        guard let destination = MevoBus(rawValue: unstuffed[0].byte) else {
+            throw .unknownBusAddress(unstuffed[0].byte)
+        }
         guard let source = MevoBus(rawValue: unstuffed[1].byte) else { throw .unknownBusAddress(unstuffed[1].byte) }
-        self.init(destination: destination, source: source, type: unstuffed[2].byte, payload: unstuffed[3 ..< n - 2].map(\.byte))
+        self.init(
+            destination: destination, source: source, type: unstuffed[2].byte,
+            payload: unstuffed[3 ..< n - 2].map(\.byte))
     }
 
     /// The frame on the wire, stuffed, with its checksum.

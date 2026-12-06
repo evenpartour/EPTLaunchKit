@@ -2,6 +2,7 @@ import Foundation
 import Network
 import Synchronization
 import Testing
+
 @testable import EPTLaunchKit
 
 /// FakeMevo behind a real TCP listener on localhost, so `MevoConnection` runs over
@@ -44,9 +45,17 @@ final class LoopbackMevo: Sendable {
             listener.stateUpdateHandler = { [listener] newState in
                 switch newState {
                 case .ready:
-                    if once.withLock({ let done = $0; $0 = true; return !done }) { continuation.resume(returning: listener.port!.rawValue) }
+                    if once.withLock({
+                        let done = $0; $0 = true; return !done
+                    }) {
+                        continuation.resume(returning: listener.port!.rawValue)
+                    }
                 case .failed(let error):
-                    if once.withLock({ let done = $0; $0 = true; return !done }) { continuation.resume(throwing: error) }
+                    if once.withLock({
+                        let done = $0; $0 = true; return !done
+                    }) {
+                        continuation.resume(throwing: error)
+                    }
                 default: break
                 }
             }
@@ -91,7 +100,7 @@ final class LoopbackMevo: Sendable {
             defer { s.connections.removeAll() }
             return s.connections
         }
-        connections.forEach { $0.cancel() }
+        for connection in connections { connection.cancel() }
     }
 
     var accepted: Int { state.withLock { $0.accepted } }
@@ -120,7 +129,8 @@ final class Collected<Element: Sendable>: Sendable {
 
     /// Waits (real time, briefly) until the condition holds.
     func wait(until condition: ([Element]) -> Bool, timeout: Duration = .seconds(10)) async throws {
-        let clock = ContinuousClock(), end = clock.now + timeout
+        let clock = ContinuousClock()
+        let end = clock.now + timeout
         while !condition(all) {
             guard clock.now < end else { throw LoopbackError.timedOut }
             try await Task.sleep(for: .milliseconds(10))
@@ -251,7 +261,8 @@ struct MevoLoopbackTests {
         let device = try LoopbackMevo { $0.armed = true }
         defer { device.stop() }
         let port = try await device.start()
-        let connection = MevoConnection(policy: Self.fastPolicy, armMemory: MevoVolatileArmMemory(armedByUs: ["127.0.0.1"]))
+        let connection = MevoConnection(
+            policy: Self.fastPolicy, armMemory: MevoVolatileArmMemory(armedByUs: ["127.0.0.1"]))
         let events = Collected(connection.events)
         try await connection.connect(host: "127.0.0.1", port: port)
         try await connection.configure()
@@ -305,7 +316,10 @@ struct MevoLoopbackTests {
     /// The back-off: 1 s, +1 s per failure, at most 15 s.
     @Test func backoff() {
         let policy = MevoConnectionPolicy.standard
-        #expect((0 ..< 17).map { policy.backoff(afterFailures: $0) }.suffix(3) == [.seconds(15), .seconds(15), .seconds(15)])
+        #expect(
+            (0 ..< 17).map { policy.backoff(afterFailures: $0) }.suffix(3) == [
+                .seconds(15), .seconds(15), .seconds(15),
+            ])
         #expect(policy.backoff(afterFailures: 0) == .seconds(1) && policy.backoff(afterFailures: 4) == .seconds(5))
     }
 }

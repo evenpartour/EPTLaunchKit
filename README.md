@@ -6,8 +6,8 @@ Swift library for FlightScope Mevo+ launch monitors (not affiliated with FlightS
 
 EPT LaunchKit connects to a Mevo+ over its Wi-Fi network, runs the device's handshake, configures
 it, arms it and streams shots: ball flight, club and spin results, as the device revises them.
-It is written in Swift with no dependencies beyond Foundation, Network and os, for iOS, iPadOS, macOS,
-tvOS and visionOS.
+It is written in Swift with no dependencies beyond Foundation, Network and os, for iOS 18, iPadOS 18,
+macOS 15 and tvOS 18.
 
 It is a Swift port of [ironsight](https://github.com/divotmaker/ironsight) by Eric Thill
 (MIT OR Apache-2.0), the Rust client library for the Mevo+ protocol. The protocol knowledge is
@@ -29,7 +29,10 @@ works with.
 | Mevo Gen2 | Untested, experimental |
 | Xi | Untested. Its setup differs from the Mevo+ (ironsight supports it with its own steps), and those steps aren't ported yet, so for now the client stops at the handshake rather than send an Xi Mevo+ settings |
 
-Reports from other hardware and firmware are welcome.
+Reports from other hardware and firmware are welcome: open a
+[device report](https://github.com/evenpartour/EPTLaunchKit/issues/new?template=device-report.yml).
+A device moves to "Tested" only with a cleaned capture added as a test (see
+[CONTRIBUTING.md](CONTRIBUTING.md#device-claims-need-evidence)).
 
 ## Install
 
@@ -145,6 +148,23 @@ The tests need no device: they run the client against ironsight's reference vect
 transcripts (`Tests/EPTLaunchKitTests/Fixtures/ironsight-vectors.json`), and the connection
 against a fake Mevo+ over loopback. `Tools/launchkit_vectors.rs` regenerates the vectors from an
 ironsight checkout; see the comment at its top.
+
+Before you push, the same checks CI runs:
+
+```sh
+swift build -Xswiftc -warnings-as-errors
+swift test -Xswiftc -warnings-as-errors
+swift format lint --strict --recursive Sources Tests
+Tools/privacy-scan.sh
+```
+
+## Contributing
+
+Contributions are welcome, from golfers who code as much as from developers. Read
+[CONTRIBUTING.md](CONTRIBUTING.md) first: open an issue before a big change, sign off your commits
+(`git commit -s`), and keep personal data out. Everyone taking part follows the
+[Code of Conduct](CODE_OF_CONDUCT.md). Report security problems privately, as
+[SECURITY.md](SECURITY.md) explains.
 
 ## Licence
 

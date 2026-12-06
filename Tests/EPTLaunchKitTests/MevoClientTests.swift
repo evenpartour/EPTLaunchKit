@@ -3,6 +3,7 @@
 
 import Foundation
 import Testing
+
 @testable import EPTLaunchKit
 
 /// The client and a FakeMevo in virtual time: a poll that brings nothing moves the clock 1 ms.
@@ -34,7 +35,9 @@ struct Bench {
     }
 
     @discardableResult
-    mutating func until(within limit: Duration = .seconds(10), _ match: (MevoClientEvent) -> Bool) throws -> MevoClientEvent {
+    mutating func until(within limit: Duration = .seconds(10), _ match: (MevoClientEvent) -> Bool) throws
+        -> MevoClientEvent
+    {
         let end = t + limit
         while t < end {
             if let event = try step(), match(event) { return event }
@@ -58,7 +61,9 @@ struct Bench {
 
     /// The frames the client sent since `from`, as "DEST TYPE payload".
     func sent(from: Int = 0) -> [String] {
-        device.sent.dropFirst(from).map { String(format: "%@ %02X %@", $0.destination.description, $0.type, $0.payload.mevoHex) }
+        device.sent.dropFirst(from).map {
+            String(format: "%@ %02X %@", $0.destination.description, $0.type, $0.payload.mevoHex)
+        }
     }
 }
 
@@ -83,14 +88,17 @@ extension MevoClientEvent {
         // Neither the made-up serial nor the Wi-Fi name or password survives the handshake.
         let text = "\(h)"
         #expect(!text.contains("TEST-SERIAL") && !text.contains("TEST-PASS") && !text.contains("M2-TEST01"))
-        #expect(bench.sent() == [
-            "DSP AA 0101", "DSP 48 ", "DSP 67 ", "DSP FD 0100", "DSP FD 0108", "DSP FD 0109", "DSP 21 ",
-            "AVR AA 0101", "AVR AA 0101", "AVR 67 ", "AVR 67 ", "AVR BE 0300000c", "AVR BE 0300000d", "AVR 21 ",
-            "AVR D2 090000030000000000a5", "AVR D0 020008", "AVR 23 ", "AVR BE 03000064", "AVR 9B 08006933c340000001",
-            "PI AA 0103", "PI 67 ", "PI BE 0300000a", "PI 83 020105", "PI 83 020105", "PI DE 0100", "PI DE 0108",
-            "PI BE 03000001", "PI BE 03000007", "PI BE 03000008", "PI BE 03000009", "PI BE 03000006", "PI BE 0300000b",
-            "PI BE 03000003", "PI BE 03000004", "PI BE 03000005",
-        ])
+        #expect(
+            bench.sent() == [
+                "DSP AA 0101", "DSP 48 ", "DSP 67 ", "DSP FD 0100", "DSP FD 0108", "DSP FD 0109", "DSP 21 ",
+                "AVR AA 0101", "AVR AA 0101", "AVR 67 ", "AVR 67 ", "AVR BE 0300000c", "AVR BE 0300000d", "AVR 21 ",
+                "AVR D2 090000030000000000a5", "AVR D0 020008", "AVR 23 ", "AVR BE 03000064",
+                "AVR 9B 08006933c340000001",
+                "PI AA 0103", "PI 67 ", "PI BE 0300000a", "PI 83 020105", "PI 83 020105", "PI DE 0100", "PI DE 0108",
+                "PI BE 03000001", "PI BE 03000007", "PI BE 03000008", "PI BE 03000009", "PI BE 03000006",
+                "PI BE 0300000b",
+                "PI BE 03000003", "PI BE 03000004", "PI BE 03000005",
+            ])
         let before = bench.device.sent.count
         bench.client.configure(MevoSettings())
         bench.client.configureCamera()
@@ -98,12 +106,14 @@ extension MevoClientEvent {
         try bench.until(within: .seconds(40)) { $0 == .armed }
         var tee: [UInt8] = []
         MevoCodec.append(float40: 0.0381, to: &tee)
-        #expect(bench.sent(from: before) == [
-            "AVR B0 0100", "AVR BF 06000006000000", "AVR B0 0100", "AVR BF 0800000f0001400000", "AVR B0 0100",
-            "AVR BF 08000026" + tee.mevoHex, "AVR B0 0100", "AVR A5 020009", "AVR B0 0100", "AVR A4 06098600190000", "AVR B0 0100",
-            "PI 82 " + MevoCamConfig.warmup.payload.mevoHex, "PI 83 020105", "PI 81 0101", "PI BF 0600000200000a",
-            "DSP AA 0101", "AVR AA 0101", "AVR B0 0101", "PI AA 0103",
-        ])
+        #expect(
+            bench.sent(from: before) == [
+                "AVR B0 0100", "AVR BF 06000006000000", "AVR B0 0100", "AVR BF 0800000f0001400000", "AVR B0 0100",
+                "AVR BF 08000026" + tee.mevoHex, "AVR B0 0100", "AVR A5 020009", "AVR B0 0100", "AVR A4 06098600190000",
+                "AVR B0 0100",
+                "PI 82 " + MevoCamConfig.warmup.payload.mevoHex, "PI 83 020105", "PI 81 0101", "PI BF 0600000200000a",
+                "DSP AA 0101", "AVR AA 0101", "AVR B0 0101", "PI AA 0103",
+            ])
         #expect(bench.events.filter { $0 == .configured }.count == 1)
         #expect(bench.events.filter { $0 == .cameraConfigured(fusion: false) }.count == 1)
         #expect(bench.client.isArmed)
@@ -139,7 +149,10 @@ extension MevoClientEvent {
         }
         _ = arm.feed(env(.dsp, .dspStatus(MevoDspStatus(version: 0x80, state: 0))), .zero)
         _ = arm.feed(env(.avr, .avrStatus(MevoAvrStatus(state: 0, temperature: 0, tilt: 0, roll: 0))), .zero)
-        #expect(arm.feed(env(.avr, .configAck(MevoAck(bus: 0x30, command: 0x30))), .zero).map(\.command) == [.statusPoll(pi: true)])
+        #expect(
+            arm.feed(env(.avr, .configAck(MevoAck(bus: 0x30, command: 0x30))), .zero).map(\.command) == [
+                .statusPoll(pi: true)
+            ])
         _ = arm.feed(env(.avr, .text("ARMED CANCELLED")), .zero)
         _ = arm.feed(env(.pi, .piStatus), .zero)
         #expect(!arm.isComplete)
@@ -159,8 +172,13 @@ extension MevoClientEvent {
         }
         try bench.connectAndArm()
         let armTail = bench.sent().drop { $0 != "DSP AA 0101" || false }.suffix(13)
-        #expect(Array(armTail) == ["DSP AA 0101", "AVR AA 0101", "AVR B0 0101"] + ["DSP AA 0101", "AVR AA 0101", "AVR B0 0101"]
-            + ["DSP AA 0101", "AVR AA 0101", "AVR B0 0101"] + ["DSP AA 0101", "AVR AA 0101", "AVR B0 0101", "PI AA 0103"])
+        #expect(
+            Array(armTail) == ["DSP AA 0101", "AVR AA 0101", "AVR B0 0101"] + [
+                "DSP AA 0101", "AVR AA 0101", "AVR B0 0101",
+            ]
+                + ["DSP AA 0101", "AVR AA 0101", "AVR B0 0101"] + [
+                    "DSP AA 0101", "AVR AA 0101", "AVR B0 0101", "PI AA 0103",
+                ])
     }
 
     /// A starting AVR refuses status polls (0x94 [02 30 2A]); each refusal is re-polled a second
@@ -183,8 +201,10 @@ extension MevoClientEvent {
     /// A camera step the Pi never answers ends after 8 s; a refused one at once. Both are a
     /// warning, and the queued arm still runs.
     @Test func unfinishedCameraSetupStillArms() throws {
-        for (fault, step, refused) in [(FakeMevo.CameraFault.ignore(0x83), "camera config readback", false),
-                                       (.refuse(0x81), "camera start ack", true)] {
+        for (fault, step, refused) in [
+            (FakeMevo.CameraFault.ignore(0x83), "camera config readback", false),
+            (.refuse(0x81), "camera start ack", true),
+        ] {
             var bench = Bench()
             bench.client.handshake()
             try bench.until { $0.isHandshake }
@@ -211,7 +231,10 @@ extension MevoClientEvent {
             try bench.until { $0.isShotComplete }
             let kinds = bench.events.dropFirst(firstEvent).map(MevoTranscriptTests.name).filter { $0 != "keepalive" }
             #expect(kinds == ["trigger", "datum:E8", "datum:D4", "datum:ED", "datum:EF", "shotComplete:D4EDEF"])
-            #expect(bench.sent(from: before).filter { !$0.contains(" AA ") } == ["AVR 69 ", "AVR 69 ", "AVR 6D ", "AVR B0 0101"])
+            #expect(
+                bench.sent(from: before).filter { !$0.contains(" AA ") } == [
+                    "AVR 69 ", "AVR 69 ", "AVR 6D ", "AVR B0 0101",
+                ])
             #expect(bench.client.isArmed)
         }
         #expect(bench.records.filter { $0.state == .complete }.map(\.number) == [1, 2])
@@ -242,7 +265,8 @@ extension MevoClientEvent {
         try bench.connectAndArm()
         bench.device.push(.avr, 0xE5, FakeMevo.shotText("BALL TRIGGER: 63 ms"))
         try bench.until { $0 == .trigger }
-        let triggered = bench.t, before = bench.device.sent.count
+        let triggered = bench.t
+        let before = bench.device.sent.count
         #expect(throws: MevoClientError.timeout) { try bench.run(for: .seconds(40)) }
         #expect(bench.t - triggered == .seconds(30))
         #expect(bench.device.sent.count == before)
@@ -255,16 +279,23 @@ extension MevoClientEvent {
         try bench.connectAndArm()
         let before = bench.device.sent.count
         try bench.run(for: .milliseconds(2500))
-        #expect(bench.sent(from: before) == ["DSP AA 0101", "AVR AA 0101", "PI AA 0103", "DSP AA 0101", "AVR AA 0101", "PI AA 0103"])
+        #expect(
+            bench.sent(from: before) == [
+                "DSP AA 0101", "AVR AA 0101", "PI AA 0103", "DSP AA 0101", "AVR AA 0101", "PI AA 0103",
+            ])
         bench.device.push(.dsp, 0xAA, FakeMevo.dspStatus(battery: 50, temperature: 30, externalPower: true))
         let event = try bench.until { if case .message = $0 { true } else { false } }
-        guard case .message(let env) = event, case .dspStatus(let status) = env.message else { Issue.record("\(event)"); return }
+        guard case .message(let env) = event, case .dspStatus(let status) = env.message else {
+            Issue.record("\(event)"); return
+        }
         #expect(status.batteryPercent == 50 && env.payload.isEmpty)
         #expect(bench.client.status.dsp?.batteryPercent == 50)
 
         var shot = try FakeShot.fullSwing()
-        shot.frames.insert(MevoFrame(destination: .app, source: .dsp, type: 0xAA,
-                                     payload: FakeMevo.dspStatus(battery: 49, temperature: 30, externalPower: true)), at: 2)
+        shot.frames.insert(
+            MevoFrame(
+                destination: .app, source: .dsp, type: 0xAA,
+                payload: FakeMevo.dspStatus(battery: 49, temperature: 30, externalPower: true)), at: 2)
         bench.device.push(shot: shot)
         try bench.until { $0.isShotComplete }
         let record = try #require(bench.records.last)
@@ -289,11 +320,14 @@ extension MevoClientEvent {
         try bench.connectAndArm()
         let v = try Vectors.shared
         var revised = v.payload("XI_SHOT_D4")
-        revised.replaceSubrange(16 ..< 19, with: [0x00, 0x9C, 0x40]) // launch speed 40.000 m/s
-        revised.replaceSubrange(25 ..< 28, with: [0x01, 0x5F, 0x90]) // carry 90.000 m
-        let shot = FakeShot(results: [(0xE8, v.payload("XI_SHOT_E8")), (0xD4, v.payload("XI_SHOT_D4")), (0xD4, revised),
-                                      (0xED, v.payload("XI_SHOT_ED")), (0xEF, v.payload("XI_SHOT_EF")), (0x7E, [0x03, 0x01, 0x02, 0x03])],
-                            clubReply: v.payload("XI_SHOT_ED"))
+        revised.replaceSubrange(16 ..< 19, with: [0x00, 0x9C, 0x40])  // launch speed 40.000 m/s
+        revised.replaceSubrange(25 ..< 28, with: [0x01, 0x5F, 0x90])  // carry 90.000 m
+        let shot = FakeShot(
+            results: [
+                (0xE8, v.payload("XI_SHOT_E8")), (0xD4, v.payload("XI_SHOT_D4")), (0xD4, revised),
+                (0xED, v.payload("XI_SHOT_ED")), (0xEF, v.payload("XI_SHOT_EF")), (0x7E, [0x03, 0x01, 0x02, 0x03]),
+            ],
+            clubReply: v.payload("XI_SHOT_ED"))
         bench.device.push(shot: shot)
         try bench.until { $0.isShotComplete }
 
@@ -311,7 +345,9 @@ extension MevoClientEvent {
         #expect(record.results.map(\.type) == [0xE8, 0xD4, 0xD4, 0xED, 0xEF, 0xED])
         let unknown = try #require(record.messages.first { $0.type == 0x7E })
         #expect(unknown.isUnknown && unknown.payload == [0x03, 0x01, 0x02, 0x03] && unknown.source == .avr)
-        #expect(unknown.wire == MevoFrame(destination: .app, source: .avr, type: 0x7E, payload: [0x03, 0x01, 0x02, 0x03]).wire)
+        #expect(
+            unknown.wire
+                == MevoFrame(destination: .app, source: .avr, type: 0x7E, payload: [0x03, 0x01, 0x02, 0x03]).wire)
         // Current values: the revised D4.
         #expect(record.flight?.launchSpeed == 40 && record.flight?.carryDistance == 90)
         #expect(record.early != nil && record.club != nil && record.spin != nil)
@@ -327,10 +363,15 @@ extension MevoClientEvent {
     @Test func shotEndings() throws {
         var assembler = MevoShotAssembler(wallClock: { _ in Date() })
         func shotText(_ text: String, _ t: Int) -> MevoEnvelope {
-            MevoEnvelope(source: .avr, type: 0xE5, payload: FakeMevo.shotText(text), message: .shotText(text), received: .milliseconds(t))
+            MevoEnvelope(
+                source: .avr, type: 0xE5, payload: FakeMevo.shotText(text), message: .shotText(text),
+                received: .milliseconds(t))
         }
         #expect(assembler.observe(shotText("BALL TRIGGER: 1 ms", 0), event: .trigger).map(\.state) == [.open])
-        #expect(assembler.observe(shotText("BALL TRIGGER: 2 ms", 10), event: nil).map(\.state) == [.endedByNextTrigger, .open])
+        #expect(
+            assembler.observe(shotText("BALL TRIGGER: 2 ms", 10), event: nil).map(\.state) == [
+                .endedByNextTrigger, .open,
+            ])
         #expect(assembler.connectionLost()?.state == .connectionLost)
         #expect(assembler.connectionLost() == nil)
         // Messages outside a shot belong to none.

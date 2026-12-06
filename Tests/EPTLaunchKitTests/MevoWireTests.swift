@@ -3,6 +3,7 @@
 
 import Foundation
 import Testing
+
 @testable import EPTLaunchKit
 
 @Suite("Mevo+ frames and codecs") struct MevoWireTests {
@@ -11,11 +12,13 @@ import Testing
 
     @Test func parsesTheWorkedExample() throws {
         let frame = try MevoFrame(wire: Self.workedExample)
-        #expect(frame.destination == .dsp && frame.source == .app && frame.type == 0xAA && frame.payload == [0x01, 0x01])
+        #expect(
+            frame.destination == .dsp && frame.source == .app && frame.type == 0xAA && frame.payload == [0x01, 0x01])
     }
 
     @Test func encodesTheWorkedExample() {
-        #expect(MevoFrame(destination: .dsp, source: .app, type: 0xAA, payload: [0x01, 0x01]).wire == Self.workedExample)
+        #expect(
+            MevoFrame(destination: .dsp, source: .app, type: 0xAA, payload: [0x01, 0x01]).wire == Self.workedExample)
     }
 
     @Test func roundTrips() throws {
@@ -41,7 +44,8 @@ import Testing
             let interior = MevoFrame.stuff([0x30, 0x10, 0xBF, b, 0x05])
             let sum = interior.reduce(UInt16(0)) { $0 &+ UInt16($1) }
             if [0xF0, 0xF1, 0xFD, 0xFA].contains(UInt8(sum & 0xFF)) {
-                #expect(frame.wire.suffix(3) == [0xFD, [0xF0: 1, 0xF1: 2, 0xFD: 3, 0xFA: 4][UInt8(sum & 0xFF)]!, 0xF1])
+                #expect(
+                    frame.wire.suffix(3) == [0xFD, [0xF0: 1, 0xF1: 2, 0xFD: 3, 0xFA: 4][UInt8(sum & 0xFF)]!, 0xF1])
                 #expect(try MevoFrame(wire: frame.wire) == frame)
                 return
             }
@@ -54,7 +58,9 @@ import Testing
         bad[7] = 0
         #expect(throws: MevoWireError.checksumMismatch(expected: 0x0000, computed: 0x00FC)) { try MevoFrame(wire: bad) }
         #expect(throws: MevoWireError.frameTooShort(length: 2)) { try MevoFrame(wire: [0xF0, 0xF1]) }
-        #expect(throws: MevoWireError.missingStart(0x00)) { try MevoFrame(wire: [0x00] + Self.workedExample.dropFirst()) }
+        #expect(throws: MevoWireError.missingStart(0x00)) {
+            try MevoFrame(wire: [0x00] + Self.workedExample.dropFirst())
+        }
         #expect(throws: MevoWireError.invalidEscape(code: 0x09, offset: 3)) {
             try MevoFrame(wire: [0xF0, 0x40, 0x10, 0xAA, 0xFD, 0x09, 0x00, 0x00, 0xF1])
         }
@@ -102,13 +108,16 @@ import Testing
             MevoCodec.append(int16: value, to: &b)
             #expect(try MevoCodec.int16(b, 0) == value)
         }
-        #expect(throws: MevoWireError.payloadTooShort(message: "INT24", need: 3, got: 2)) { try MevoCodec.int24([1, 2], 0) }
+        #expect(throws: MevoWireError.payloadTooShort(message: "INT24", need: 3, got: 2)) {
+            try MevoCodec.int24([1, 2], 0)
+        }
     }
 
     /// The FLOAT40 table in WIRE.md.
     @Test func float40Table() throws {
         let cases: [([UInt8], Double, Double)] = [
-            ([0, 0, 0, 0, 0], 0, 0), ([0x00, 0x01, 0x40, 0x00, 0x00], 1, 1e-10), ([0x00, 0x04, 0x64, 0x00, 0x00], 12.5, 1e-10),
+            ([0, 0, 0, 0, 0], 0, 0), ([0x00, 0x01, 0x40, 0x00, 0x00], 1, 1e-10),
+            ([0x00, 0x04, 0x64, 0x00, 0x00], 12.5, 1e-10),
             ([0x00, 0x02, 0xB6, 0x66, 0x67], -2.3, 1e-6), ([0x00, 0x07, 0x64, 0x00, 0x00], 100, 1e-10),
             ([0xFF, 0xFB, 0x68, 0x09, 0xE2], 0.0254, 1e-6),
         ]
@@ -178,7 +187,10 @@ import Testing
     /// Exactly these 17 types carry identity, and these 3 are bulk shot data.
     @Test func identityAndBulkTypes() {
         let identity = (0 ... 255).map(UInt8.init).filter(MevoType.carriesIdentity)
-        #expect(identity == [0x23, 0x48, 0x67, 0x87, 0x89, 0x90, 0x9B, 0xA2, 0xAA, 0xC8, 0xD0, 0xD1, 0xD2, 0xD3, 0xDE, 0xE7, 0xFD])
+        #expect(
+            identity == [
+                0x23, 0x48, 0x67, 0x87, 0x89, 0x90, 0x9B, 0xA2, 0xAA, 0xC8, 0xD0, 0xD1, 0xD2, 0xD3, 0xDE, 0xE7, 0xFD,
+            ])
         #expect((0 ... 255).map(UInt8.init).filter(MevoType.isBulkShotData) == [0xD9, 0xEC, 0xEE])
         for t: UInt8 in [0xD4, 0xE8, 0xED, 0xEF, 0xE5, 0xE3, 0xBF, 0x95, 0x94, 0xB0, 0xA5, 0xA4] {
             #expect(!MevoType.carriesIdentity(t) && !MevoType.isBulkShotData(t))
@@ -191,7 +203,8 @@ import Testing
         var wifi = [UInt8](repeating: 0, count: 54)
         wifi.replaceSubrange(21 ..< 29, with: Array("HOMENETW".utf8))
         wifi.replaceSubrange(37 ..< 43, with: Array("SECRET".utf8))
-        let env = try MevoEnvelope(wire: MevoFrame(destination: .app, source: .pi, type: 0xDE, payload: wifi).wire, received: .zero)
+        let env = try MevoEnvelope(
+            wire: MevoFrame(destination: .app, source: .pi, type: 0xDE, payload: wifi).wire, received: .zero)
         #expect(env.message == .netConfig && env.payload.isEmpty)
         #expect(!"\(env)".contains("SECRET") && !"\(env)".contains("HOMENETW"))
 
@@ -200,7 +213,8 @@ import Testing
         info.replaceSubrange(28 ..< 37, with: Array("FS Mevo 2".utf8))
         info.replaceSubrange(44 ..< 51, with: Array("BM17.04".utf8))
         info.replaceSubrange(60 ..< 70, with: Array("SER1234567".utf8))
-        let dev = try MevoEnvelope(wire: MevoFrame(destination: .app, source: .dsp, type: 0xE7, payload: info).wire, received: .zero)
+        let dev = try MevoEnvelope(
+            wire: MevoFrame(destination: .app, source: .dsp, type: 0xE7, payload: info).wire, received: .zero)
         guard case .devInfo(let decoded) = dev.message else { Issue.record("not dev info"); return }
         #expect(dev.payload.isEmpty)
         #expect(decoded.firmwareTag == "BM17.04" && decoded.model == "FS Mevo" && !decoded.isXi)
@@ -225,11 +239,18 @@ import Testing
     }
 
     @Test func dspStatusDecodesBatteryAndArmedState() throws {
-        let frame = MevoFrame(destination: .app, source: .dsp, type: 0xAA, payload: FakeMevo.dspStatus(battery: 96, temperature: 31.5, externalPower: true, state: 6))
-        guard case .dspStatus(let status) = try MevoMessage.decode(frame) else { Issue.record("not a DSP status"); return }
-        #expect(status.batteryPercent == 96 && status.externalPower == true && status.temperatureC == 31.5 && status.isArmed)
+        let frame = MevoFrame(
+            destination: .app, source: .dsp, type: 0xAA,
+            payload: FakeMevo.dspStatus(battery: 96, temperature: 31.5, externalPower: true, state: 6))
+        guard case .dspStatus(let status) = try MevoMessage.decode(frame) else {
+            Issue.record("not a DSP status"); return
+        }
+        #expect(
+            status.batteryPercent == 96 && status.externalPower == true && status.temperatureC == 31.5 && status.isArmed
+        )
         // The Gen2 layout keeps the state only.
-        let gen2 = MevoFrame(destination: .app, source: .dsp, type: 0xAA, payload: [0x46, 0x02] + [UInt8](repeating: 0, count: 69))
+        let gen2 = MevoFrame(
+            destination: .app, source: .dsp, type: 0xAA, payload: [0x46, 0x02] + [UInt8](repeating: 0, count: 69))
         #expect(try MevoMessage.decode(gen2) == .dspStatus(MevoDspStatus(version: 0x46, state: 2)))
     }
 }

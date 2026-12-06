@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import EPTLaunchKit
 
 /// The device test modes: any detection mode (club-only for speed training with no ball), the
@@ -123,7 +124,10 @@ import Testing
         #expect(bench.client.isArmed && bench.client.pendingCameraDue == nil)
 
         let sent = bench.sent(from: afterShot).filter { !$0.contains(" AA ") }
-        #expect(Array(sent.prefix(6)) == ["AVR B0 0100", presetFrame, "PI 83 020105", "PI 81 0101", "PI BF 0600000200000a", "AVR B0 0101"])
+        #expect(
+            Array(sent.prefix(6)) == [
+                "AVR B0 0100", presetFrame, "PI 83 020105", "PI 81 0101", "PI BF 0600000200000a", "AVR B0 0101",
+            ])
         #expect(bench.device.camConfig == preset.payload)
         #expect(bench.sent().filter { $0 == presetFrame }.count == 1)
     }
@@ -142,8 +146,10 @@ import Testing
     /// A Fusion configuration the device refuses, or leaves unanswered, is a warning: the session
     /// re-arms, takes shots, and the Fusion preset is not sent again.
     @Test func refusedOrUnfinishedFusionStillArms() throws {
-        for (fault, step, refused) in [(FakeMevo.CameraFault.refuse(0x82), "camera config ack", true),
-                                       (.ignore(0x81), "camera start ack", false)] {
+        for (fault, step, refused) in [
+            (FakeMevo.CameraFault.refuse(0x82), "camera config ack", true),
+            (.ignore(0x81), "camera start ack", false),
+        ] {
             var (bench, _) = try Self.armedWithWarmup(then: .fusion)
             bench.device.cameraFault = fault
             let event = try bench.until(within: .seconds(30)) { $0.isCameraUnfinished }
@@ -162,14 +168,17 @@ import Testing
     @Test func rawFramesRedactIdentityAndDecode() throws {
         var serial = [UInt8](repeating: 0, count: 76)
         serial.replaceSubrange(28 ..< 41, with: Array("SERIAL-123456".utf8))
-        let identity = MevoRawFrame(wire: MevoFrame(destination: .app, source: .dsp, type: 0xE7, payload: serial).wire,
-                                    received: .zero, receivedAt: .now)
+        let identity = MevoRawFrame(
+            wire: MevoFrame(destination: .app, source: .dsp, type: 0xE7, payload: serial).wire,
+            received: .zero, receivedAt: .now)
         #expect(identity.withheld && identity.payload.isEmpty && identity.length == 76)
         #expect(!identity.line.contains("SERIAL"))
 
-        let club = MevoRawFrame(wire: MevoFrame(destination: .app, source: .avr, type: 0xED, payload: try Self.clubResult()).wire,
-                                received: .zero, receivedAt: .now)
-        #expect(!club.withheld && club.error == nil && club.line.hasPrefix("AVR 0xED") && club.summary.hasPrefix("club "))
+        let club = MevoRawFrame(
+            wire: MevoFrame(destination: .app, source: .avr, type: 0xED, payload: try Self.clubResult()).wire,
+            received: .zero, receivedAt: .now)
+        #expect(
+            !club.withheld && club.error == nil && club.line.hasPrefix("AVR 0xED") && club.summary.hasPrefix("club "))
 
         let broken = MevoRawFrame(wire: [0xF0, 0x10, 0x30, 0xED, 0x00, 0xF1], received: .zero, receivedAt: .now)
         #expect(broken.error != nil && broken.payload.isEmpty)
@@ -182,10 +191,14 @@ import Testing
         long[2] = 3
         long.replaceSubrange(3 ..< 26, with: Array("2026.12.06T10.11.12.345".utf8))
         let notice = try #require(MevoCamImageAvailable.decode(long))
-        #expect(notice.streaming && notice.fusion && notice.video && notice.streamingTimestamp == "2026.12.06T10.11.12.345" && notice.fusionTimestamp == nil)
+        #expect(
+            notice.streaming && notice.fusion && notice.video && notice.streamingTimestamp == "2026.12.06T10.11.12.345"
+                && notice.fusionTimestamp == nil)
         let short = try #require(MevoCamImageAvailable.decode([0x01, 0x01]))
         #expect(short.streaming && !short.fusion && !short.video)
-        let frame = MevoRawFrame(wire: MevoFrame(destination: .app, source: .pi, type: 0x84, payload: long).wire, received: .zero, receivedAt: .now)
+        let frame = MevoRawFrame(
+            wire: MevoFrame(destination: .app, source: .pi, type: 0x84, payload: long).wire, received: .zero,
+            receivedAt: .now)
         #expect(frame.summary.hasPrefix("camera image available: streaming yes, Fusion yes, video yes"))
     }
 
@@ -195,32 +208,50 @@ import Testing
         var splitter = MevoGVPSplitter()
         let status = #"{"type":"STATUS","version":1,"bufferStatus":[{"bufferIndex":0,"status":"IDLE"}]}"#
         let config = #"{"type":"CONFIG","version":5,"saveVideosEnabled":true}"#
-        let video = #"{"type":"MT_VIDEO_AVAILABLE","version":1,"guid":"{g1}","absolutePath":"/home/ftp/backup/{g1}/video.mp4","relativePath":"/{g1}/video.mp4"}"#
+        let video =
+            #"{"type":"MT_VIDEO_AVAILABLE","version":1,"guid":"{g1}","absolutePath":"/home/ftp/backup/{g1}/video.mp4","relativePath":"/{g1}/video.mp4"}"#
         let bytes = Array((status + "\0" + config + "\0" + video + "\0").utf8)
         // Two in one read, one across reads.
-        #expect(splitter.feed(Array(bytes[..<(status.utf8.count + 1 + config.utf8.count + 1 + 10)])) == [status, config])
+        #expect(
+            splitter.feed(Array(bytes[..<(status.utf8.count + 1 + config.utf8.count + 1 + 10)])) == [status, config])
         #expect(splitter.feed([]) == [])
         #expect(splitter.feed(Array(bytes[(status.utf8.count + 1 + config.utf8.count + 1 + 10)...])) == [video])
         #expect(MevoGVPSplitter.type(of: status) == "STATUS" && MevoGVPSplitter.type(of: "not json") == nil)
         let found = MevoGVPSplitter.videoAvailable(video)
-        #expect(found?.guid == "{g1}" && found?.absolutePath == "/home/ftp/backup/{g1}/video.mp4" && found?.relativePath == "/{g1}/video.mp4")
+        #expect(
+            found?.guid == "{g1}" && found?.absolutePath == "/home/ftp/backup/{g1}/video.mp4"
+                && found?.relativePath == "/{g1}/video.mp4")
         #expect(MevoGVPSplitter.videoAvailable(status) == nil)
-        #expect(MevoGVPSplitter.configRequest.last == 0 && MevoGVPSplitter.type(of: String(decoding: MevoGVPSplitter.configRequest.dropLast(), as: UTF8.self)) == "CONFIG_REQUEST")
+        #expect(
+            MevoGVPSplitter.configRequest.last == 0
+                && MevoGVPSplitter.type(of: String(decoding: MevoGVPSplitter.configRequest.dropLast(), as: UTF8.self))
+                    == "CONFIG_REQUEST"
+        )
     }
 
     /// A tiny JPEG: SOI, a SOF0 with the size, EOI.
     static func jpeg(width: Int, height: Int, fill: UInt8) -> [UInt8] {
-        [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x04, fill, fill,
-         0xFF, 0xC0, 0x00, 0x0B, 0x08, UInt8(height >> 8), UInt8(height & 0xFF), UInt8(width >> 8), UInt8(width & 0xFF), 0x01, 0x01, 0x11, 0x00,
-         0xFF, 0xDA, 0x00, 0x02, fill, fill, 0xFF, 0xD9]
+        [
+            0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x04, fill, fill,
+            0xFF, 0xC0, 0x00, 0x0B, 0x08, UInt8(height >> 8), UInt8(height & 0xFF), UInt8(width >> 8),
+            UInt8(width & 0xFF), 0x01, 0x01, 0x11, 0x00,
+            0xFF, 0xDA, 0x00, 0x02, fill, fill, 0xFF, 0xD9,
+        ]
     }
 
     @Test func mjpegPartsSplitAcrossReads() {
-        let head = "HTTP/1.0 200 OK\r\nServer: test\r\nContent-Type: multipart/x-mixed-replace; boundary=--frame\r\n\r\n"
+        let head =
+            "HTTP/1.0 200 OK\r\nServer: test\r\nContent-Type: multipart/x-mixed-replace; boundary=--frame\r\n\r\n"
         var body: [UInt8] = []
-        let frames = [Self.jpeg(width: 1024, height: 768, fill: 1), Self.jpeg(width: 1024, height: 768, fill: 2), Self.jpeg(width: 1024, height: 768, fill: 3)]
+        let frames = [
+            Self.jpeg(width: 1024, height: 768, fill: 1), Self.jpeg(width: 1024, height: 768, fill: 2),
+            Self.jpeg(width: 1024, height: 768, fill: 3),
+        ]
         for frame in frames {
-            body += Array("--frame\r\nContent-Type: image/jpeg\r\nContent-Length: \(frame.count)\r\n\r\n".utf8) + frame + [13, 10]
+            body +=
+                Array("--frame\r\nContent-Type: image/jpeg\r\nContent-Length: \(frame.count)\r\n\r\n".utf8) + frame + [
+                    13, 10,
+                ]
         }
         let all = Array(head.utf8) + body
         var parser = MevoMJPEGParser()
@@ -231,16 +262,21 @@ import Testing
             i += 13
         }
         #expect(got == frames)
-        #expect(parser.statusLine == "HTTP/1.0 200 OK" && parser.boundary == "frame" && parser.contentType?.hasPrefix("multipart/x-mixed-replace") == true)
+        #expect(
+            parser.statusLine == "HTTP/1.0 200 OK" && parser.boundary == "frame"
+                && parser.contentType?.hasPrefix("multipart/x-mixed-replace") == true)
         #expect(MevoMJPEGParser.size(ofJPEG: frames[0]).map { [$0.width, $0.height] } == [1024, 768])
         #expect(MevoMJPEGParser.size(ofJPEG: [0xFF, 0xD8, 0xFF, 0xD9]) == nil)
-        #expect(String(decoding: MevoMJPEGParser.request(host: "192.0.2.10"), as: UTF8.self).hasPrefix("GET / HTTP/1.1\r\nHost: 192.0.2.10:8080\r\n"))
+        #expect(
+            String(decoding: MevoMJPEGParser.request(host: "192.0.2.10"), as: UTF8.self).hasPrefix(
+                "GET / HTTP/1.1\r\nHost: 192.0.2.10:8080\r\n"))
     }
 
     // MARK: Settings
 
     @Test func settingsDecodeWithoutCamera() throws {
-        let old = #"{"mode":9,"ballType":0,"trackFraction":1,"teeHeightM":0.0381,"radarCal":{"rangeMM":2438,"heightMM":25}}"#
+        let old =
+            #"{"mode":9,"ballType":0,"trackFraction":1,"teeHeightM":0.0381,"radarCal":{"rangeMM":2438,"heightMM":25}}"#
         let decoded = try JSONDecoder().decode(MevoSettings.self, from: Data(old.utf8))
         #expect(decoded == MevoSettings())
         var fusion = MevoSettings(mode: MevoMode.clubOnly)
@@ -271,7 +307,9 @@ struct MevoFusionLoopbackTests {
         try await connection.arm()
         try await events.wait { $0.contains(.cameraSetup(MevoCameraSetup(preset: "Raw Fusion", finished: true))) }
         try await events.wait { list in
-            let fusion = list.firstIndex(of: .cameraSetup(MevoCameraSetup(preset: "Raw Fusion", finished: true))) ?? list.endIndex
+            let fusion =
+                list.firstIndex(of: .cameraSetup(MevoCameraSetup(preset: "Raw Fusion", finished: true)))
+                ?? list.endIndex
             return list[fusion...].contains(.armed)
         }
         #expect(events.all.contains(.cameraSetup(MevoCameraSetup(preset: "warm-up (standard)", finished: true))))
@@ -290,9 +328,16 @@ struct MevoFusionLoopbackTests {
         try await connection.connect(host: "127.0.0.1", port: port)
         try await connection.configure(MevoSettings(camera: .fusion))
         try await connection.arm()
-        try await events.wait { $0.contains(.cameraSetup(MevoCameraSetup(preset: "warm-up (standard)", finished: false, step: "camera config ack", refused: true))) }
+        try await events.wait {
+            $0.contains(
+                .cameraSetup(
+                    MevoCameraSetup(
+                        preset: "warm-up (standard)", finished: false, step: "camera config ack", refused: true)))
+        }
         let refused = MevoCameraSetup(preset: "Fusion", finished: false, step: "camera config ack", refused: true)
-        try await events.wait { list in list.firstIndex(of: .cameraSetup(refused)).map { list[$0...].contains(.armed) } ?? false }
+        try await events.wait { list in
+            list.firstIndex(of: .cameraSetup(refused)).map { list[$0...].contains(.armed) } ?? false
+        }
         #expect(refused.description == "Fusion camera setup unfinished at camera config ack (refused by the device)")
         #expect(await connection.isArmed)
         await connection.disarm()

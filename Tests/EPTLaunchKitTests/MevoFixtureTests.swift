@@ -4,6 +4,7 @@
 
 import Foundation
 import Testing
+
 @testable import EPTLaunchKit
 
 @Suite("Mevo+ shot results") struct MevoFixtureTests {
@@ -26,7 +27,9 @@ import Testing
             }
             let fields = flatten(Mirror(reflecting: mine))
             let referenceFields = flattenJSON(reference)
-            #expect(fields.count == referenceFields.count, "\(fixture.name): \(fields.count) fields vs \(referenceFields.count)")
+            #expect(
+                fields.count == referenceFields.count,
+                "\(fixture.name): \(fields.count) fields vs \(referenceFields.count)")
             for (key, value) in referenceFields {
                 let swiftKey = Self.swiftName(key)
                 guard let mineValue = fields[swiftKey] else {
@@ -41,8 +44,10 @@ import Testing
     /// serde's snake_case names → this port's: `launch_speed` → `launchSpeed`, `backspin_rpm` →
     /// `backspinRPM`, `antenna_data` → `antennas`, `num_club_prc_points` → `clubPRCPoints`.
     static func swiftName(_ key: String) -> String {
-        let renames = ["antenna_data": "antennas", "num_club_prc_points": "clubPRCPoints", "poly_coeffs": "polyCoefficients",
-                       "spin_rpm": "spinRPM"]
+        let renames = [
+            "antenna_data": "antennas", "num_club_prc_points": "clubPRCPoints", "poly_coeffs": "polyCoefficients",
+            "spin_rpm": "spinRPM",
+        ]
         var parts = key.split(separator: ".").map(String.init)
         parts = parts.map { part in
             if let renamed = renames[part] { return renamed }
@@ -65,7 +70,8 @@ import Testing
             case let v as Int32: out[name] = Double(v)
             case let v as Int16: out[name] = Double(v)
             case let v as UInt8: out[name] = Double(v)
-            default: out.merge(flatten(Mirror(reflecting: child.value), prefix: name + "."), uniquingKeysWith: { a, _ in a })
+            default:
+                out.merge(flatten(Mirror(reflecting: child.value), prefix: name + "."), uniquingKeysWith: { a, _ in a })
             }
         }
         return out
@@ -76,7 +82,9 @@ import Testing
         if let dict = value as? [String: Any] {
             for (k, v) in dict { out.merge(flattenJSON(v, prefix: prefix + k + "."), uniquingKeysWith: { a, _ in a }) }
         } else if let array = value as? [Any] {
-            for (i, v) in array.enumerated() { out.merge(flattenJSON(v, prefix: prefix + "\(i)."), uniquingKeysWith: { a, _ in a }) }
+            for (i, v) in array.enumerated() {
+                out.merge(flattenJSON(v, prefix: prefix + "\(i)."), uniquingKeysWith: { a, _ in a })
+            }
         } else if let number = value as? NSNumber {
             out[String(prefix.dropLast())] = number.doubleValue
         }
@@ -87,7 +95,9 @@ import Testing
         let f = try Vectors.shared
         let d4 = try MevoFlightResult.decode(f.payload("XI_SHOT_D4"))
         #expect((d4.backspinRPM, d4.sidespinRPM) == (7127, -652))
-        #expect(close(d4.launchAzimuth, 8.141) && close(d4.landingPosition[0], 84.472) && close(d4.landingPosition[2], 10.756))
+        #expect(
+            close(d4.launchAzimuth, 8.141) && close(d4.landingPosition[0], 84.472)
+                && close(d4.landingPosition[2], 10.756))
         let e8 = try MevoFlightResultV1.decode(f.payload("XI_SHOT_E8"))
         #expect(e8.backspinRPM == 7157 && close(e8.azimuth, 8.141) && close(e8.lateral, 12.059))
         let ed = try MevoClubResult.decode(f.payload("XI_SHOT_ED"))
