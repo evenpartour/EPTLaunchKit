@@ -8,6 +8,20 @@ import Testing
 @testable import EPTLaunchKit
 
 @Suite("Mevo+ shot results") struct MevoFixtureTests {
+    @Test func spinIsMeasuredFromConfidence200() throws {
+        let vectors = try Vectors.shared
+        let fixture = try #require(vectors.fixtures.first { $0.type == 0xEF })
+        var spin = try MevoSpinResult.decode(vectors.payload(fixture.name))
+        spin.pmSpinConfidence = 301
+        #expect(spin.isMeasured)
+        spin.pmSpinConfidence = 200
+        #expect(spin.isMeasured)
+        spin.pmSpinConfidence = 101
+        #expect(!spin.isMeasured)
+        spin.pmSpinConfidence = 0
+        #expect(!spin.isMeasured)
+    }
+
     func close(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 1e-9 }
 
     @Test func fixturesDecodeAsIronsightDoes() throws {

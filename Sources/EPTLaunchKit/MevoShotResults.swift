@@ -197,8 +197,11 @@ public struct MevoSpinResult: Equatable, Sendable, Codable {
     /// 5 antenna groups × 3 range bins.
     public var antennas: [[Antenna]]
     public var pmSpinRaw: Int16
-    /// The device's total spin.
+    /// The device's total spin as measured from the radar's spin signal.
     public var pmSpinFinal: Int16
+    /// How sure the device is of ``pmSpinFinal``. Read from data, not documented: at 200 or more
+    /// the spin the device reports is ``pmSpinFinal``; at 100–101 (or 0) it reports ``launchSpin``
+    /// instead. See ``isMeasured``.
     public var pmSpinConfidence: Int16
     public var liftSpin: Int16
     public var spinValidateExpected: Int16
@@ -207,6 +210,8 @@ public struct MevoSpinResult: Equatable, Sendable, Codable {
     public var spinValidateScaling: Int16
     public var spinMethod: UInt8
     public var spinFlags: Int32
+    /// A spin estimated from launch conditions; what the device reports when it couldn't measure
+    /// spin (``isMeasured`` false). On chips it ran at about 101 rpm per mph of ball speed.
     public var launchSpin: Int16
     public var amSpin: Int16
     public var pmSpin: Int16
@@ -214,6 +219,12 @@ public struct MevoSpinResult: Equatable, Sendable, Codable {
     public var spinAxis: Double
     public var aodSpin: Int16
     public var pllSpin: Int16
+
+    /// Whether the device measured this spin (``pmSpinConfidence`` 200 or more) rather than
+    /// estimating it from launch (``launchSpin``). On one Mevo+ indoors in limited flight, 16 of
+    /// 92 shots were measured, 2 of 20 chips among them; every chip with a spin axis of exactly 0
+    /// was estimated. Treat an estimated spin, and its axis, as a guess.
+    public var isMeasured: Bool { pmSpinConfidence >= 200 }
 
     /// Decodes a 0xEF payload.
     public static func decode(_ p: [UInt8]) throws(MevoWireError) -> MevoSpinResult {
