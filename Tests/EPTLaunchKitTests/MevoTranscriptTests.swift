@@ -10,6 +10,10 @@ import Testing
 @testable import EPTLaunchKit
 
 @Suite("Mevo+ client against ironsight transcripts") struct MevoTranscriptTests {
+    /// The settings ironsight's recorded sessions configured: its defaults, the hitting surface
+    /// 25 mm above the device (this package's default is 0).
+    static let ironsightSettings = MevoSettings(radarCal: MevoRadarCal(rangeMM: 2438, heightMM: 25))
+
     static let names = [
         "full_session", "armed_on_connect", "pi_first_armed", "arm_refused", "startup_repoll",
         "camera_readback_ignored", "camera_start_refused", "missing_idle", "slow_idle", "watchdog",
@@ -30,7 +34,7 @@ import Testing
             for op in transcript.ops where op.poll == poll {
                 switch op.op {
                 case "handshake": client.handshake()
-                case "configureMevo": client.configure(MevoSettings())
+                case "configureMevo": client.configure(Self.ironsightSettings)
                 case "configureCamWarmup": client.configureCamera(.warmup)
                 case "configureModeOnly": client.configureMode(op.mode!)
                 case "arm": client.arm()

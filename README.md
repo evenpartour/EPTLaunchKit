@@ -78,9 +78,9 @@ let reader = Task {
 let device = try await connection.connect(host: "192.0.2.10")
 print("connected to \(device.modelName), AVR \(device.avrVersion ?? "?")")
 
-// Limited flight (nets and screens), the ball 2.4 m from the device.
+// Limited flight (nets and screens), the ball 2.4 m from the device, both on one flat floor.
 try await connection.configure(MevoSettings(mode: MevoMode.limitedFlight,
-                                            radarCal: MevoRadarCal(rangeMM: 2438, heightMM: 25)))
+                                            radarCal: MevoRadarCal(rangeMM: 2438, heightMM: 0)))
 try await connection.arm()
 
 // … hit some shots …

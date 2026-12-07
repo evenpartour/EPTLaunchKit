@@ -353,10 +353,11 @@ public struct MevoSettings: Equatable, Sendable, Codable {
     /// The camera mode: standard, or a Fusion mode applied after the warm-up.
     public var camera: MevoCameraMode
 
-    /// Settings; the defaults are limited flight with a standard ball, the ball 2438 mm (8 ft) away.
+    /// Settings; the defaults are limited flight with a standard ball, the ball 2438 mm (8 ft) away,
+    /// on the same flat surface as the device (hitting surface height 0).
     public init(
         mode: UInt8 = MevoMode.limitedFlight, ballType: UInt8 = 0, trackFraction: Double = 1.0,
-        teeHeightM: Double = 0.0381, radarCal: MevoRadarCal = MevoRadarCal(rangeMM: 2438, heightMM: 25),
+        teeHeightM: Double = 0.0381, radarCal: MevoRadarCal = MevoRadarCal(rangeMM: 2438, heightMM: 0),
         camera: MevoCameraMode = .standard
     ) {
         self.mode = mode
