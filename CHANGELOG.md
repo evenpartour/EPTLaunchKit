@@ -8,6 +8,10 @@
 - A "CLUB TRIGGER" text now starts a shot, like "BALL TRIGGER": the client reports `trigger` and the
   assembler opens a club-only shot that completes with the club result. `MevoType.clubTriggerNotice`
   (0x36), the empty frame before a trigger, is named.
+- A refused arm is tried again after half a second (`MevoSeq.armRetryInterval`), not at once: a
+  Mevo+ refuses the arm while it settles after a configuration or camera change, and trying at once
+  made about 100 refusals in a few seconds. The `arm_refused` transcript is no longer replayed, since
+  ironsight retries at once; a client test covers the wait.
 - visionOS dropped from the supported platforms: the package supports iOS 18, macOS 15 and tvOS 18.
   Swift Package Manager may still build it for visionOS, but nobody tests it there.
 - Contribution docs: CONTRIBUTING.md, a Code of Conduct (Contributor Covenant 2.1), SECURITY.md,
