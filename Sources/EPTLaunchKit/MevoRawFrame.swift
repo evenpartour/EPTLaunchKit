@@ -94,6 +94,7 @@ public struct MevoRawFrame: Equatable, Sendable {
             if type == MevoType.camImageAvailable, let notice = MevoCamImageAvailable.decode(payload) {
                 return "camera image available: \(notice.summary)"
             }
+            if type == MevoType.clubTriggerNotice { return "club trigger notice" }
             return String(format: "type 0x%02X not decoded", type)
                 + (MevoType.isBulkShotData(type) ? " (bulk tracking data)" : "")
         default: return "\(message)"

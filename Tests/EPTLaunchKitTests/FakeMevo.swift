@@ -223,6 +223,38 @@ struct FakeShot: Sendable {
             ],
             clubReply: f.payload("XI_SHOT_ED"))
     }
+
+    /// A swing with no ball, recorded from a Mevo+ (AVR 0.39) in club-only mode (12) with a
+    /// weighted speed trainer: an empty 0x36, "CLUB TRIGGER", a D4 with ball speed 0 and an ED at
+    /// 98.0 mph club speed.
+    static func noBallSwing() -> FakeShot {
+        func avr(_ type: UInt8, _ payload: [UInt8]) -> MevoFrame {
+            MevoFrame(destination: .app, source: .avr, type: type, payload: payload)
+        }
+        var shot = FakeShot(results: [(0xD4, noBallD4), (0xED, noBallED)], clubReply: noBallED)
+        shot.frames[0] = avr(
+            0xE5, FakeMevo.shotText("CLUB TRIGGER: 2 ms back, at Epoch 1796662498970579 us (TrigIndex)"))
+        shot.frames.insert(avr(MevoType.clubTriggerNotice, []), at: 0)
+        return shot
+    }
+
+    static let noBallED = hex(
+        "a63800a00000111f000f08fffcb4000151000000000000000000000000fffbdf00169100006200005d00002a000068001340000000000001000000fffeb0000000034baf00000703b4e92d072700000703d00ad028480002040038923d05ed000204003a302e2acf0000cfff73131eb7a70000cfff6f0c2688ed00014b0001a5000dc200014b0001a5000dc2000069fffdb40008d2000069fffdb40008d2fff694000e93000000"
+    )
+    static let noBallD4 = hex(
+        "9c00004300000000000000006900002a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ab3bffdf00000d2f00965100e1b2ffd6ae0000000000003d0900000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    )
+
+    static func hex(_ text: String) -> [UInt8] {
+        var bytes: [UInt8] = []
+        var index = text.startIndex
+        while index < text.endIndex {
+            let next = text.index(index, offsetBy: 2)
+            bytes.append(UInt8(text[index ..< next], radix: 16)!)
+            index = next
+        }
+        return bytes
+    }
 }
 
 extension MevoCamConfig {
