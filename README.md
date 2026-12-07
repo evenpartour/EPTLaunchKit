@@ -98,6 +98,14 @@ To keep a session going with reconnects and back-off, call `run(host:settings:)`
 individual steps, and `stop()` to end it. `events` reports progress (connecting, configured,
 armed, statuses, disconnects) and log lines.
 
+### When was the swing?
+
+Each shot's `triggeredAt` is when its trigger text reached you; the text says how long before that
+the device saw the swing ("BALL TRIGGER: 36 ms back, …"). `shot.impactAt` is the two together: the
+swing on your own clock, to within the network's delay. It doesn't use the device's clock, which can
+be a second off after the handshake. Key a camera's clip off it: the Mevo+ says *that* a swing
+happened, and to roughly ±50 ms *when*.
+
 ### Another app is using the device
 
 A Mevo+ that is already armed when you connect is normally in use by another app (such as FS

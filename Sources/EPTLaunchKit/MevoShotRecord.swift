@@ -105,6 +105,32 @@ public struct MevoShotRecord: Identifiable, Equatable, Sendable {
     /// Every result message, in order (revisions included).
     public var results: [MevoShotMessage] { messages.filter { $0.datum != nil } }
 
+    /// How long before its trigger text arrived the device says the swing was: the "N ms" of
+    /// "BALL TRIGGER: 36 ms back, at Epoch … us" (or "BALL TRIGGER: 63 ms"). Nil when the text has
+    /// no such number (a club-only shot started by club data).
+    public var triggerLead: Duration? { Self.lead(in: triggerText) }
+
+    /// When the swing was, on this device's wall clock: ``triggeredAt`` less ``triggerLead``. It
+    /// leaves out the device's own clock, which can be a second off after the handshake (the time
+    /// sync sends whole seconds), so a camera can be keyed off it to within the network's delay.
+    /// Nil when the lead isn't known.
+    public var impactAt: Date? {
+        triggerLead.map {
+            triggeredAt.addingTimeInterval(-(Double($0.components.seconds) + Double($0.components.attoseconds) / 1e18))
+        }
+    }
+
+    /// "… TRIGGER: 36 ms …" as 36 ms; nil without one, or for a number past two seconds.
+    static func lead(in text: String) -> Duration? {
+        guard let start = text.range(of: "TRIGGER:") else { return nil }
+        let rest = text[start.upperBound...].drop { $0 == " " }
+        let digits = rest.prefix { $0.isNumber }
+        guard !digits.isEmpty, rest.dropFirst(digits.count).hasPrefix(" ms"), let ms = Int(digits), ms < 2_000 else {
+            return nil
+        }
+        return .milliseconds(ms)
+    }
+
     /// The early result stood alone: no usable D4.
     public var isEstimateOnly: Bool { flight == nil && early != nil }
 

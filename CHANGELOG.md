@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `MevoShotRecord.triggerLead` and `impactAt`: how long before the trigger text arrived the device
+  saw the swing ("BALL TRIGGER: 36 ms back, …"), and so when the swing was on the caller's clock,
+  without the device's own clock (a second off after a whole-second time sync). For keying video off
+  the launch monitor.
+
 - **Club-only is mode 12, not 4.** `MevoMode.clubOnly` was ironsight's 4, which on a Mevo+ (AVR 0.39)
   arms like putting with the club trigger off, so no-ball swings were missed. Mode 12 arms with the
   club trigger on. Mode 4 stays available as `MevoMode.shortIndoor4`.
