@@ -126,11 +126,15 @@ import Testing
         #expect(!n.isEstimated)
     }
 
-    /// A club speed with attack angle, path, face and loft all exactly 0: they weren't measured.
-    /// A swing plane of 0 wasn't either. No club speed, no club numbers at all.
+    /// A slow chip on a Mevo+: a club speed, flag 0x2000 clear and every angle 0 (FS Golf shows
+    /// "-"). A swing plane of 0 isn't measured either. No club speed, no club numbers at all.
     @Test func unmeasuredClubAngles() throws {
         var ed = try MevoClubResult.decode((try Vectors.shared).payload("XI_SHOT_ED"))
+        #expect(ed.pathMeasured)
+        ed.flags = 0x8004
         (ed.attackAngle, ed.faceAngle, ed.strikeDirection, ed.dynamicLoft) = (0, 0, 0, 0)
+        (ed.swingPlaneHorizontal, ed.swingPlaneVertical) = (0, 0)
+        #expect(!ed.pathMeasured)
         #expect(Self.filled(MevoShotNumbers(flight: nil, club: ed)) == ["clubSpeedMPH", "smashFactor"])
 
         ed = try MevoClubResult.decode((try Vectors.shared).payload("XI_SHOT_ED"))
@@ -142,6 +146,21 @@ import Testing
         #expect(Self.filled(MevoShotNumbers(flight: nil, club: ed)).isEmpty)
         let (d4, _) = try Self.shot()
         #expect(MevoShotNumbers(flight: d4, club: nil).clubSpeedMPH == nil)
+    }
+
+    /// Flag 0x2000 clear: the path and attack angle read 0 and aren't given, nor anything made
+    /// from them, even when the face was read (an Xi's chip). Set, a path of 0 is a real 0.
+    @Test func pathFlagDecidesThePath() throws {
+        let v = try Vectors.shared
+        let chip = try MevoClubResult.decode(v.payload("XI_CHIP_ED"))
+        #expect(!chip.pathMeasured)
+        let n = MevoShotNumbers(flight: nil, club: chip)
+        #expect(n.clubPath == nil && n.attackAngle == nil && n.faceToPath == nil && n.spinLoft == nil)
+        #expect(n.faceToTarget != nil && n.dynamicLoft != nil)
+
+        var straight = try MevoClubResult.decode(v.payload("XI_SHOT_ED"))
+        straight.strikeDirection = 0
+        #expect(MevoShotNumbers(flight: nil, club: straight).clubPath == 0)
     }
 
     /// Spin loft is the 3D angle between travel and face, not dynamic loft − attack angle.

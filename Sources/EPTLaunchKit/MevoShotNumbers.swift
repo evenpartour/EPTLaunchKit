@@ -64,10 +64,10 @@ public struct MevoShotNumbers: Equatable, Sendable, Codable {
     /// (``MevoFlightResult/isModelFailure``) is not used; then the early estimate gives the ball
     /// numbers, unless it is a no-read (``MevoFlightResultV1/isNoRead``).
     ///
-    /// The club numbers need a club speed. An attack angle, path, face angle and dynamic loft all
-    /// exactly 0 are taken as not measured; a face angle and dynamic loft both 0 as no face (a
-    /// swing with no ball has a path and attack angle but no face). The swing plane is given only
-    /// when it isn't 0.
+    /// The club numbers need a club speed. The path, attack angle and swing plane are given only
+    /// when the device says it measured them (``MevoClubResult/pathMeasured``); the face angle and
+    /// dynamic loft only when they aren't both 0 (a swing with no ball has a path but no face);
+    /// face to path and spin loft only with both. The swing plane is also left out when it is 0.
     public init(flight: MevoFlightResult?, club: MevoClubResult?, early: MevoFlightResultV1? = nil) {
         let usable = flight.flatMap { $0.isModelFailure ? nil : $0 }
         isEstimated = usable == nil && early != nil
@@ -136,25 +136,26 @@ public struct MevoShotNumbers: Equatable, Sendable, Codable {
     private mutating func setClub(_ c: MevoClubResult) {
         clubSpeedMPH = Self.finite(c.preClubSpeed * Self.mph)
         if c.smashFactor > 0 { smashFactor = Self.finite(c.smashFactor) }
-        // A shot can come with a club speed but no face or path (FS Golf shows "-"). How the
-        // device marks that isn't known; all four angles exactly 0 is taken as not measured.
-        let measured = [c.attackAngle, c.faceAngle, c.strikeDirection, c.dynamicLoft].contains { $0 != 0 }
-        guard measured else { return }
-        // With no ball there is no face: a swing with no ball has a path and attack angle, but a
-        // face angle and dynamic loft of exactly 0.
+        // A shot can come with a club speed but no path (FS Golf shows "-"): the device says so
+        // in its flags. With no ball there is no face: a face angle and dynamic loft of exactly 0.
+        let pathMeasured = c.pathMeasured
         let faceMeasured = c.faceAngle != 0 || c.dynamicLoft != 0
         let path = -c.strikeDirection
         let face = -c.faceAngle
-        attackAngle = Self.finite(c.attackAngle)
-        clubPath = Self.finite(path)
+        if pathMeasured {
+            attackAngle = Self.finite(c.attackAngle)
+            clubPath = Self.finite(path)
+        }
         if faceMeasured {
             faceToTarget = Self.finite(face)
-            faceToPath = Self.finite(face - path)
             dynamicLoft = Self.finite(c.dynamicLoft)
+        }
+        if pathMeasured, faceMeasured {
+            faceToPath = Self.finite(face - path)
             spinLoft = Self.finite(
                 Self.spinLoft(attackAngle: c.attackAngle, clubPath: path, dynamicLoft: c.dynamicLoft, faceAngle: face))
         }
-        if c.swingPlaneVertical != 0 || c.swingPlaneHorizontal != 0 {
+        if pathMeasured, c.swingPlaneVertical != 0 || c.swingPlaneHorizontal != 0 {
             swingPlaneHorizontal = Self.finite(-c.swingPlaneHorizontal)
             swingPlaneVertical = Self.finite(c.swingPlaneVertical)
         }
