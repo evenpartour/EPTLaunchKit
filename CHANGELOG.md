@@ -13,6 +13,10 @@
   default and told the Mevo+ the ball sat an inch higher than it does on a level setup. The Mevo+
   manual allows up to 3 in (76 mm) and never a negative height; `MevoRadarCal.heightMM` says so.
 
+- A refused arm is tried again after half a second (`MevoSeq.armRetryInterval`), not at once: a
+  Mevo+ refuses the arm while it settles after a configuration or camera change, and trying at once
+  made about 100 refusals in a few seconds. The `arm_refused` transcript is no longer replayed, since
+  ironsight retries at once; a client test covers the wait.
 - visionOS dropped from the supported platforms: the package supports iOS 18, macOS 15 and tvOS 18.
   Swift Package Manager may still build it for visionOS, but nobody tests it there.
 - Contribution docs: CONTRIBUTING.md, a Code of Conduct (Contributor Covenant 2.1), SECURITY.md,
