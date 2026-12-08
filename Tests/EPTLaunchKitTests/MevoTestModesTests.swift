@@ -392,3 +392,17 @@ struct MevoFusionLoopbackTests {
         #expect(abs(shot.triggeredAt.timeIntervalSince(impact) - 0.036) < 1e-6)
     }
 }
+
+@Suite("Ack text") struct MevoAckTextTests {
+    /// The device clears the command type's top bit in an ack or refusal (`[02 bus command & 0x7F]`);
+    /// the text shows the type that was sent, so a refused arm (0xB0) doesn't read as 0x30.
+    @Test func ackAndRefusalNameTheTypeSent() {
+        let ack = MevoAck(bus: 0x10, command: 0x30)
+        #expect(
+            MevoRawFrame.describe(type: MevoType.configAck, message: .configAck(ack), payload: [], withheld: false)
+                .contains("ack of 0xB0"))
+        #expect(
+            MevoRawFrame.describe(type: MevoType.configNack, message: .configNack(ack), payload: [], withheld: false)
+                .contains("refused 0xB0"))
+    }
+}
