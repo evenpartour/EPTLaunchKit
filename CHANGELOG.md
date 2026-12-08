@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A raw frame's ack or refusal names the command type that was sent (0xB0 for the arm), not the
+  device's copy with its top bit cleared (0x30).
+
 - `MevoShotRecord.triggerLead` and `impactAt`: how long before the trigger text arrived the device
   saw the swing ("BALL TRIGGER: 36 ms back, …"), and so when the swing was on the caller's clock,
   without the device's own clock (a second off after a whole-second time sync). For keying video off

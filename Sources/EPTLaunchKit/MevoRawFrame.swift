@@ -79,8 +79,9 @@ public struct MevoRawFrame: Equatable, Sendable {
             return
                 "club \(f(r.preClubSpeed)) m/s (\(f(r.preClubSpeed * 2.236_936_29)) mph), path \(f(r.strikeDirection))°, face \(f(r.faceAngle))°, AOA \(f(r.attackAngle))°, loft \(f(r.dynamicLoft))°, smash \(f(r.smashFactor, 2))"
         case .spinResult(let r): return "spin \(r.pmSpinFinal) rpm, axis \(f(r.spinAxis))°"
-        case .configAck(let a): return String(format: "ack of 0x%02X", a.command)
-        case .configNack(let a): return String(format: "refused 0x%02X", a.command)
+        // The device sends the command's type with its top bit cleared: shown as the type sent.
+        case .configAck(let a): return String(format: "ack of 0x%02X", a.command | 0x80)
+        case .configNack(let a): return String(format: "refused 0x%02X", a.command | 0x80)
         case .modeAck: return "mode ack"
         case .modeSet(let mode): return "mode set \(mode)"
         case .camState(let state): return "camera state \(state)"
