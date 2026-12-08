@@ -300,9 +300,11 @@ import Testing
 
     @Test func settingsDecodeWithoutCamera() throws {
         let old =
-            #"{"mode":9,"ballType":0,"trackFraction":1,"teeHeightM":0.0381,"radarCal":{"rangeMM":2438,"heightMM":25}}"#
+            #"{"mode":9,"ballType":0,"trackFraction":1,"teeHeightM":0.0381,"radarCal":{"rangeMM":2438,"heightMM":0}}"#
         let decoded = try JSONDecoder().decode(MevoSettings.self, from: Data(old.utf8))
         #expect(decoded == MevoSettings())
+        // The hitting surface defaults to level with the device, not ironsight's 25 mm.
+        #expect(MevoSettings().radarCal.heightMM == 0)
         var fusion = MevoSettings(mode: MevoMode.clubOnly)
         fusion.camera = .rawFusion
         #expect(try JSONDecoder().decode(MevoSettings.self, from: JSONEncoder().encode(fusion)) == fusion)

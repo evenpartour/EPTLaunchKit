@@ -8,6 +8,11 @@
 - A "CLUB TRIGGER" text now starts a shot, like "BALL TRIGGER": the client reports `trigger` and the
   assembler opens a club-only shot that completes with the club result. `MevoType.clubTriggerNotice`
   (0x36), the empty frame before a trigger, is named.
+- The default hitting surface height is 0, not 25 mm: `MevoSettings()` and the README now send a
+  ball on the same flat surface as the device, which FS Golf sends as 0. 25 mm (1 in) was ironsight's
+  default and told the Mevo+ the ball sat an inch higher than it does on a level setup. The Mevo+
+  manual allows up to 3 in (76 mm) and never a negative height; `MevoRadarCal.heightMM` says so.
+
 - A refused arm is tried again after half a second (`MevoSeq.armRetryInterval`), not at once: a
   Mevo+ refuses the arm while it settles after a configuration or camera change, and trying at once
   made about 100 refusals in a few seconds. The `arm_refused` transcript is no longer replayed, since

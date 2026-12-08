@@ -109,7 +109,7 @@ extension MevoClientEvent {
         #expect(
             bench.sent(from: before) == [
                 "AVR B0 0100", "AVR BF 06000006000000", "AVR B0 0100", "AVR BF 0800000f0001400000", "AVR B0 0100",
-                "AVR BF 08000026" + tee.mevoHex, "AVR B0 0100", "AVR A5 020009", "AVR B0 0100", "AVR A4 06098600190000",
+                "AVR BF 08000026" + tee.mevoHex, "AVR B0 0100", "AVR A5 020009", "AVR B0 0100", "AVR A4 06098600000000",
                 "AVR B0 0100",
                 "PI 82 " + MevoCamConfig.warmup.payload.mevoHex, "PI 83 020105", "PI 81 0101", "PI BF 0600000200000a",
                 "DSP AA 0101", "AVR AA 0101", "AVR B0 0101", "PI AA 0103",

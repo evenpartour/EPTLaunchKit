@@ -168,7 +168,10 @@ public enum MevoParamData: Equatable, Sendable {
 public struct MevoRadarCal: Equatable, Sendable, Codable {
     /// Distance from the device to the ball, millimetres.
     public var rangeMM: UInt16
-    /// Height of the hitting surface relative to the device, millimetres.
+    /// Height of the hitting surface (where the ball sits) above the floor the device stands on,
+    /// millimetres; FS Golf's "Tee Surface Height". 0 when both are on one flat surface. The Mevo+
+    /// manual allows up to 3 in (76 mm), and says never to raise the device, so it is never
+    /// negative.
     public var heightMM: UInt8
 
     public init(rangeMM: UInt16, heightMM: UInt8) {
