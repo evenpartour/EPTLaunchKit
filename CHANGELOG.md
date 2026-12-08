@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-08)
 
 - `MevoLowPoint` and `MevoClubResult.lowPoint(clubLengthInches:)`: the swing's low point, which
   the Mevo+ doesn't send, from the attack angle, the vertical swing plane and the club's length, as
