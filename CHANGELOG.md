@@ -2,17 +2,17 @@
 
 ## Unreleased
 
+## 0.2.0 (2026-12-07)
+
 - `MevoSettings.extraParams`: further INT24 AVR params written after the usual three on each
   configuration, for experiments (it found that param 0x08 turns the club trigger on). Empty by
   default, so nothing changes unless it's set.
 - A raw frame's ack or refusal names the command type that was sent (0xB0 for the arm), not the
   device's copy with its top bit cleared (0x30).
-
 - `MevoShotRecord.triggerLead` and `impactAt`: how long before the trigger text arrived the device
   saw the swing ("BALL TRIGGER: 36 ms back, …"), and so when the swing was on the caller's clock,
   without the device's own clock (a second off after a whole-second time sync). For keying video off
   the launch monitor.
-
 - **Club-only is mode 12, not 4.** `MevoMode.clubOnly` was ironsight's 4, which on a Mevo+ (AVR 0.39)
   arms like putting with the club trigger off, so no-ball swings were missed. Mode 12 arms with the
   club trigger on. Mode 4 stays available as `MevoMode.shortIndoor4`.
@@ -22,12 +22,10 @@
 - `MevoSpinResult.isMeasured`: whether the device measured the spin (`pmSpinConfidence` ≥ 200)
   or reported an estimate from launch (`launchSpin`). On one Mevo+ indoors, 76 of 92 shots, and 18
   of 20 chips, were estimates. `pmSpinConfidence` and `launchSpin` are documented as found.
-
 - The default hitting surface height is 0, not 25 mm: `MevoSettings()` and the README now send a
   ball on the same flat surface as the device, which FS Golf sends as 0. 25 mm (1 in) was ironsight's
   default and told the Mevo+ the ball sat an inch higher than it does on a level setup. The Mevo+
   manual allows up to 3 in (76 mm) and never a negative height; `MevoRadarCal.heightMM` says so.
-
 - A refused arm is tried again after half a second (`MevoSeq.armRetryInterval`), not at once: a
   Mevo+ refuses the arm while it settles after a configuration or camera change, and trying at once
   made about 100 refusals in a few seconds. The `arm_refused` transcript is no longer replayed, since
