@@ -46,6 +46,10 @@ public struct MevoConnectionPolicy: Sendable, Equatable {
     public var cameraWarmup: Duration = MevoCameraMode.warmup
     /// How often timers run between frames.
     public var tick: Duration = .milliseconds(100)
+    /// Send the handshake's time sync at the start of a whole second (``MevoClient/timeSyncWallClock``),
+    /// so the device's clock starts within the link's latency of this device's instead of up to a
+    /// second behind. Off by default: ironsight sends it at once.
+    public var alignsTimeSyncToSecond = false
     /// Wait before reconnecting after `failures` failures in a row: 1 s + 1 s each, at most 15 s.
     public var firstBackoff: Duration = .seconds(1)
     /// Added to the wait for each failure in a row.
@@ -203,6 +207,8 @@ public actor MevoConnection {
     private var lastHeard: Duration = .zero
     private var sessionStart: Duration = .zero
     private var tickTask: Task<Void, Never>?
+    /// Wakes the client exactly when its aligned time sync is due (the tick is too coarse).
+    private var timeSyncTask: Task<Void, Never>?
     private var readyWaiter: CheckedContinuation<Void, any Error>?
     private var waiters: [Waiter] = []
     private var endWaiters: [CheckedContinuation<MevoConnectionError, Never>] = []
@@ -271,6 +277,10 @@ public actor MevoConnection {
         client = MevoClient(
             keepaliveInterval: policy.keepaliveInterval, operationTimeout: policy.operationTimeout,
             cameraTimeout: policy.cameraTimeout, epoch: epoch)
+        if policy.alignsTimeSyncToSecond {
+            let wallClock = self.wallClock
+            client.timeSyncWallClock = { wallClock($0).timeIntervalSince1970 }
+        }
         splitter = MevoFrameSplitter()
         unclaimed.removeAll()
         self.host = host
@@ -519,6 +529,22 @@ public actor MevoConnection {
         if let shot = assembler.tick(now: now) { shotSink.yield(shot) }
     }
 
+    /// Schedules a wake for the client's aligned time sync, if it is waiting for one.
+    private func scheduleTimeSync() {
+        guard timeSyncTask == nil, let due = client.timeSyncDue else { return }
+        let gen = generation
+        timeSyncTask = Task { [clock] in
+            try? await clock.sleep(for: max(.zero, due - clock.now()))
+            self.timeSyncWake(gen)
+        }
+    }
+
+    private func timeSyncWake(_ gen: Int) {
+        timeSyncTask = nil
+        guard gen == generation, ended == nil, connection != nil else { return }
+        pump(at: clock.now())
+    }
+
     /// Polls the client until it has nothing more to do now, sends what it queued and publishes
     /// what it produced.
     private func pump(at time: Duration? = nil) {
@@ -549,6 +575,7 @@ public actor MevoConnection {
             if let event { handle(event) }
             if event == nil, !client.hasInbound { break }
         }
+        scheduleTimeSync()
     }
 
     private func takeReceived(event: MevoClientEvent?) {
@@ -642,6 +669,8 @@ public actor MevoConnection {
         ended = reason
         tickTask?.cancel()
         tickTask = nil
+        timeSyncTask?.cancel()
+        timeSyncTask = nil
         connection.stateUpdateHandler = nil
         connection.cancel()
         readyWaiter?.resume(throwing: reason)

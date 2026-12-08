@@ -154,10 +154,14 @@ public struct MevoAvrSync: Equatable, Sendable {
 /// StatusPoll ×2 → device info ×2 → param reads 0x0C, 0x0D → config query → factory cal (0xD2,
 /// optional) → IF cal (0xD0, optional) → AVR config query (0x23) → param read 0x64 → time sync.
 /// A refused status poll (0x94 `[02 30 2A]`) is sent again a second later, once per refusal.
+///
+/// The device takes the time sync in whole seconds. Sent at once (ironsight's way), its clock
+/// starts up to a second behind; with `wallClock`, the sync waits for the next whole second on that
+/// clock and sends it then, so the device's clock starts within the link's latency of the caller's.
 struct MevoAvrSequencer {
     enum Step: Equatable {
         case waitStatus1, waitStatus2, waitDevInfo1, waitDevInfo2, waitParam0C, waitParam0D, waitConfig
-        case waitFactoryCal, waitIfCal, waitAvrConfig, waitParam64, waitTimeSync, done
+        case waitFactoryCal, waitIfCal, waitAvrConfig, waitParam64, waitSecond, waitTimeSync, done
     }
 
     private(set) var step = Step.waitStatus1
@@ -168,13 +172,22 @@ struct MevoAvrSequencer {
     private var repollAt: Duration?
     /// Unix seconds for the time sync (whole seconds, as the device takes it).
     private let epoch: @Sendable () -> UInt32
+    /// Unix seconds, with the fraction, at a time on the caller's clock: when set, the time sync is
+    /// sent at the start of the next whole second.
+    private let wallClock: (@Sendable (Duration) -> Double)?
+    /// When the aligned time sync is due, and the second it carries.
+    private(set) var timeSyncDue: Duration?
+    private var timeSyncSecond: UInt32 = 0
 
-    static func start(epoch: @escaping @Sendable () -> UInt32) -> (MevoAvrSequencer, [MevoAction]) {
-        (MevoAvrSequencer(epoch: epoch), [(.statusPoll(pi: false), .avr)])
+    static func start(
+        epoch: @escaping @Sendable () -> UInt32, wallClock: (@Sendable (Duration) -> Double)? = nil
+    ) -> (MevoAvrSequencer, [MevoAction]) {
+        (MevoAvrSequencer(epoch: epoch, wallClock: wallClock), [(.statusPoll(pi: false), .avr)])
     }
 
-    private init(epoch: @escaping @Sendable () -> UInt32) {
+    private init(epoch: @escaping @Sendable () -> UInt32, wallClock: (@Sendable (Duration) -> Double)?) {
         self.epoch = epoch
+        self.wallClock = wallClock
     }
 
     var isComplete: Bool { step == .done }
@@ -185,6 +198,11 @@ struct MevoAvrSequencer {
     }
 
     mutating func checkTimers(_ now: Duration) -> [MevoAction] {
+        if step == .waitSecond, let due = timeSyncDue, now >= due {
+            timeSyncDue = nil
+            step = .waitTimeSync
+            return [(.timeSync(epoch: timeSyncSecond), .avr)]
+        }
         if let at = repollAt, now >= at {
             repollAt = nil
             return [(.statusPoll(pi: false), .avr)]
@@ -260,6 +278,14 @@ struct MevoAvrSequencer {
             step = .waitParam64
             return [(.paramRead(0x64), .avr)]
         case (.waitParam64, .paramValue):
+            if let wallClock {
+                let wall = wallClock(now)
+                let next = wall.rounded(.down) + 1
+                timeSyncSecond = UInt32(truncatingIfNeeded: Int64(next))
+                timeSyncDue = now + .nanoseconds(Int64(((next - wall) * 1e9).rounded(.up)))
+                step = .waitSecond
+                return []
+            }
             step = .waitTimeSync
             return [(.timeSync(epoch: epoch()), .avr)]
         case (.waitTimeSync, .timeSync):

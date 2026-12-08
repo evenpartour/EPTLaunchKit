@@ -168,6 +168,18 @@ public struct MevoClient: Sendable {
     /// A camera configuration waiting for its time (a Fusion preset after the warm-up).
     private var pendingCamera: (config: MevoCamConfig, at: Duration)?
     private let epoch: @Sendable () -> UInt32
+    /// Unix seconds, with the fraction, at a time on the clock `poll(at:)` is given. When set, the
+    /// handshake's time sync waits for the start of the next whole second on it and is sent then,
+    /// so the device's clock starts within the link's latency of this one instead of up to a
+    /// second behind (the device takes whole seconds). `poll(at:)` must then be called by
+    /// ``timeSyncDue`` (``MevoConnection`` does). Nil: sent at once, with `epoch`, as ironsight does.
+    public var timeSyncWallClock: (@Sendable (Duration) -> Double)?
+
+    /// When the handshake's aligned time sync is waiting to be sent; nil otherwise.
+    public var timeSyncDue: Duration? {
+        if case .handshake(.avr(let seq, _)) = active { return seq.timeSyncDue }
+        return nil
+    }
 
     /// - Parameter epoch: Unix seconds for the handshake's time sync.
     public init(
@@ -514,7 +526,7 @@ public struct MevoClient: Sendable {
         case .dsp(let seq):
             guard let dsp = seq.result else { return nil }
             if dsp.devInfo.isXi { throw .unsupportedDevice }
-            let (avr, actions) = MevoAvrSequencer.start(epoch: epoch)
+            let (avr, actions) = MevoAvrSequencer.start(epoch: epoch, wallClock: timeSyncWallClock)
             send(actions)
             opDeadline = now + operationTimeout
             active = .handshake(.avr(avr, dsp))
