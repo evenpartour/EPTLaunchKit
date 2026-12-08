@@ -300,9 +300,11 @@ import Testing
 
     @Test func settingsDecodeWithoutCamera() throws {
         let old =
-            #"{"mode":9,"ballType":0,"trackFraction":1,"teeHeightM":0.0381,"radarCal":{"rangeMM":2438,"heightMM":25}}"#
+            #"{"mode":9,"ballType":0,"trackFraction":1,"teeHeightM":0.0381,"radarCal":{"rangeMM":2438,"heightMM":0}}"#
         let decoded = try JSONDecoder().decode(MevoSettings.self, from: Data(old.utf8))
         #expect(decoded == MevoSettings())
+        // The hitting surface defaults to level with the device, not ironsight's 25 mm.
+        #expect(MevoSettings().radarCal.heightMM == 0)
         var fusion = MevoSettings(mode: MevoMode.clubOnly)
         fusion.camera = .rawFusion
         #expect(try JSONDecoder().decode(MevoSettings.self, from: JSONEncoder().encode(fusion)) == fusion)
@@ -365,5 +367,28 @@ struct MevoFusionLoopbackTests {
         #expect(refused.description == "Fusion camera setup unfinished at camera config ack (refused by the device)")
         #expect(await connection.isArmed)
         await connection.disarm()
+    }
+}
+
+@Suite("Trigger timing") struct MevoTriggerTimingTests {
+    @Test func theLeadComesFromEitherForm() {
+        #expect(MevoShotRecord.lead(in: "BALL TRIGGER: 36 ms back, at Epoch 1796662498970579 us") == .milliseconds(36))
+        #expect(MevoShotRecord.lead(in: "CLUB TRIGGER: 2 ms back, at Epoch 1 us (TrigIndex)") == .milliseconds(2))
+        #expect(MevoShotRecord.lead(in: "BALL TRIGGER: 63 ms") == .milliseconds(63))
+        #expect(MevoShotRecord.lead(in: "BALL TRIGGER") == nil)
+        #expect(MevoShotRecord.lead(in: "") == nil)
+        #expect(MevoShotRecord.lead(in: "BALL TRIGGER: 9999 ms") == nil)
+    }
+
+    @Test func theImpactIsTheArrivalLessTheLead() throws {
+        let arrived = Date(timeIntervalSince1970: 1_800_000_000)
+        var assembler = MevoShotAssembler(wallClock: { _ in arrived })
+        let text = "BALL TRIGGER: 36 ms back, at Epoch 1796662498970579 us"
+        let envelope = MevoEnvelope(
+            source: .avr, type: 0xE5, payload: FakeMevo.shotText(text), message: .shotText(text), received: .zero)
+        let shot = try #require(assembler.observe(envelope, event: .trigger).first)
+        #expect(shot.triggeredAt == arrived)
+        let impact = try #require(shot.impactAt)
+        #expect(abs(shot.triggeredAt.timeIntervalSince(impact) - 0.036) < 1e-6)
     }
 }

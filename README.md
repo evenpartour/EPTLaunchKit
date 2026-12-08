@@ -11,7 +11,8 @@ macOS 15 and tvOS 18.
 
 It is a Swift port of [ironsight](https://github.com/divotmaker/ironsight) by Eric Thill
 (MIT OR Apache-2.0), the Rust client library for the Mevo+ protocol. The protocol knowledge is
-ironsight's; this port is checked byte for byte against transcripts of ironsight's client.
+ironsight's; this port is checked byte for byte against transcripts of ironsight's client, except
+where it departs on purpose (`MevoTranscriptTests.departures`).
 
 ## Disclaimer
 
@@ -78,9 +79,9 @@ let reader = Task {
 let device = try await connection.connect(host: "192.0.2.10")
 print("connected to \(device.modelName), AVR \(device.avrVersion ?? "?")")
 
-// Limited flight (nets and screens), the ball 2.4 m from the device.
+// Limited flight (nets and screens), the ball 2.4 m from the device, both on one flat floor.
 try await connection.configure(MevoSettings(mode: MevoMode.limitedFlight,
-                                            radarCal: MevoRadarCal(rangeMM: 2438, heightMM: 25)))
+                                            radarCal: MevoRadarCal(rangeMM: 2438, heightMM: 0)))
 try await connection.arm()
 
 // … hit some shots …
@@ -97,6 +98,14 @@ the target line seen from behind the ball.
 To keep a session going with reconnects and back-off, call `run(host:settings:)` instead of the
 individual steps, and `stop()` to end it. `events` reports progress (connecting, configured,
 armed, statuses, disconnects) and log lines.
+
+### When was the swing?
+
+Each shot's `triggeredAt` is when its trigger text reached you; the text says how long before that
+the device saw the swing ("BALL TRIGGER: 36 ms back, …"). `shot.impactAt` is the two together: the
+swing on your own clock, to within the network's delay. It doesn't use the device's clock, which can
+be a second off after the handshake. Key a camera's clip off it: the Mevo+ says *that* a swing
+happened, and to roughly ±50 ms *when*.
 
 ### Another app is using the device
 

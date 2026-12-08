@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `MevoShotRecord.triggerLead` and `impactAt`: how long before the trigger text arrived the device
+  saw the swing ("BALL TRIGGER: 36 ms back, …"), and so when the swing was on the caller's clock,
+  without the device's own clock (a second off after a whole-second time sync). For keying video off
+  the launch monitor.
+
 - **Club-only is mode 12, not 4.** `MevoMode.clubOnly` was ironsight's 4, which on a Mevo+ (AVR 0.39)
   arms like putting with the club trigger off, so no-ball swings were missed. Mode 12 arms with the
   club trigger on. Mode 4 stays available as `MevoMode.shortIndoor4`.
@@ -12,6 +17,15 @@
   or reported an estimate from launch (`launchSpin`). On one Mevo+ indoors, 76 of 92 shots, and 18
   of 20 chips, were estimates. `pmSpinConfidence` and `launchSpin` are documented as found.
 
+- The default hitting surface height is 0, not 25 mm: `MevoSettings()` and the README now send a
+  ball on the same flat surface as the device, which FS Golf sends as 0. 25 mm (1 in) was ironsight's
+  default and told the Mevo+ the ball sat an inch higher than it does on a level setup. The Mevo+
+  manual allows up to 3 in (76 mm) and never a negative height; `MevoRadarCal.heightMM` says so.
+
+- A refused arm is tried again after half a second (`MevoSeq.armRetryInterval`), not at once: a
+  Mevo+ refuses the arm while it settles after a configuration or camera change, and trying at once
+  made about 100 refusals in a few seconds. The `arm_refused` transcript is no longer replayed, since
+  ironsight retries at once; a client test covers the wait.
 - visionOS dropped from the supported platforms: the package supports iOS 18, macOS 15 and tvOS 18.
   Swift Package Manager may still build it for visionOS, but nobody tests it there.
 - Contribution docs: CONTRIBUTING.md, a Code of Conduct (Contributor Covenant 2.1), SECURITY.md,

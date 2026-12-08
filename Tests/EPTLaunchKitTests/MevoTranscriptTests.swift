@@ -2,7 +2,8 @@
 // Each transcript is the Rust client run against its FakeDevice::mevo_plus(), recorded poll by
 // poll: the frame it received, the frames it sent and the event it returned. The Swift client is
 // fed the same frames at the same polls and times, and must send the same bytes and return the
-// same events. Only the time sync's epoch (the host clock) differs and is masked.
+// same events. Only the time sync's epoch (the host clock) differs and is masked, and the
+// transcripts in `departures` are not replayed.
 
 import Foundation
 import Testing
@@ -10,17 +11,29 @@ import Testing
 @testable import EPTLaunchKit
 
 @Suite("Mevo+ client against ironsight transcripts") struct MevoTranscriptTests {
+    /// The settings ironsight's recorded sessions configured: its defaults, the hitting surface
+    /// 25 mm above the device (this package's default is 0).
+    static let ironsightSettings = MevoSettings(radarCal: MevoRadarCal(rangeMM: 2438, heightMM: 25))
+
     static let names = [
         "full_session", "armed_on_connect", "pi_first_armed", "arm_refused", "startup_repoll",
         "camera_readback_ignored", "camera_start_refused", "missing_idle", "slow_idle", "watchdog",
         "revised_d4", "unsolicited_during_shot", "mode_change",
     ]
 
+    /// Transcripts the client departs from on purpose, with the reason and the test that covers it
+    /// instead.
+    static let departures = [
+        "arm_refused": "ironsight re-arms at once after a refused arm; this client waits "
+            + "MevoSeq.armRetryInterval (about 100 refusals in a few seconds on a Mevo+): "
+            + "MevoClientTests.armRefusalsRestartFromTheDspPoll"
+    ]
+
     @Test func everyTranscriptIsCovered() throws {
         #expect(try Vectors.shared.transcripts.map(\.name) == Self.names)
     }
 
-    @Test(arguments: names) func replays(_ name: String) throws {
+    @Test(arguments: names.filter { departures[$0] == nil }) func replays(_ name: String) throws {
         let transcript = try Vectors.shared.transcript(name)
         var client = MevoClient(epoch: { 1_765_000_000 })
         var steps = transcript.steps.makeIterator()
@@ -30,7 +43,7 @@ import Testing
             for op in transcript.ops where op.poll == poll {
                 switch op.op {
                 case "handshake": client.handshake()
-                case "configureMevo": client.configure(MevoSettings())
+                case "configureMevo": client.configure(Self.ironsightSettings)
                 case "configureCamWarmup": client.configureCamera(.warmup)
                 case "configureModeOnly": client.configureMode(op.mode!)
                 case "arm": client.arm()

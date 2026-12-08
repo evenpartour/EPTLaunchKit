@@ -17,6 +17,10 @@ enum MevoSeq {
     static let timeout: Duration = .seconds(2)
     /// How long before a status poll the AVR refused (0x94, a starting AVR) is sent again.
     static let statusRepollInterval: Duration = .seconds(1)
+    /// How long after a refused arm (0x94 `[02 30 30]`) the arm is tried again. The Mevo+ refuses
+    /// the arm while it is still settling (after a configuration or a camera change); trying again
+    /// at once made about 100 refusals in a few seconds on a Mevo+ (AVR 0.39).
+    static let armRetryInterval: Duration = .milliseconds(500)
     /// How long the post-shot drain waits for IDLE after a D4 that arrived during the drain.
     static let drainTimeout: Duration = .seconds(3)
 
@@ -353,10 +357,11 @@ public struct MevoSettings: Equatable, Sendable, Codable {
     /// The camera mode: standard, or a Fusion mode applied after the warm-up.
     public var camera: MevoCameraMode
 
-    /// Settings; the defaults are limited flight with a standard ball, the ball 2438 mm (8 ft) away.
+    /// Settings; the defaults are limited flight with a standard ball, the ball 2438 mm (8 ft) away,
+    /// on the same flat surface as the device (hitting surface height 0).
     public init(
         mode: UInt8 = MevoMode.limitedFlight, ballType: UInt8 = 0, trackFraction: Double = 1.0,
-        teeHeightM: Double = 0.0381, radarCal: MevoRadarCal = MevoRadarCal(rangeMM: 2438, heightMM: 25),
+        teeHeightM: Double = 0.0381, radarCal: MevoRadarCal = MevoRadarCal(rangeMM: 2438, heightMM: 0),
         camera: MevoCameraMode = .standard
     ) {
         self.mode = mode
@@ -564,8 +569,9 @@ struct MevoDisarmSequencer {
 
 /// DSP status poll → AVR status poll (the device needs it before it takes the arm) → B0 `[01 01]`
 /// → ack → PI status poll, then both the PI status and an "ARMED" text, in either order (firmware
-/// BM17.04 sends the text first). A 0x94 restarts from the DSP poll: after a full configuration the
-/// Mevo+ can refuse the arm for up to ~30 s. The operation timeout bounds the retries.
+/// BM17.04 sends the text first). A 0x94 restarts from the DSP poll `MevoSeq.armRetryInterval`
+/// later: after a full configuration the Mevo+ can refuse the arm for up to ~30 s. The operation
+/// timeout bounds the retries.
 struct MevoArmSequencer {
     enum Step: Equatable {
         case waitDspStatus, waitAvrStatus, waitArmAck
@@ -575,6 +581,8 @@ struct MevoArmSequencer {
 
     private(set) var step = Step.waitDspStatus
     private(set) var refusals = 0
+    /// When the next try after a refusal is due; nil when none is waiting.
+    private(set) var retryAt: Duration?
 
     static func start() -> (MevoArmSequencer, [MevoAction]) {
         (MevoArmSequencer(), [(.statusPoll(pi: false), .dsp)])
@@ -582,10 +590,17 @@ struct MevoArmSequencer {
 
     var isComplete: Bool { step == .done }
 
+    mutating func checkTimers(_ now: Duration) -> [MevoAction] {
+        guard let at = retryAt, now >= at else { return [] }
+        retryAt = nil
+        return [(.statusPoll(pi: false), .dsp)]
+    }
+
     mutating func feed(_ env: MevoEnvelope, _ now: Duration) -> [MevoAction] {
         switch step {
         case .waitDspStatus:
-            guard env.source == .dsp else { return [] }
+            // While a retry waits, a DSP status is someone else's answer, not ours.
+            guard env.source == .dsp, retryAt == nil else { return [] }
             switch env.message {
             case .dspStatus:
                 step = .waitAvrStatus
@@ -606,7 +621,8 @@ struct MevoArmSequencer {
             case .configNack:
                 refusals += 1
                 step = .waitDspStatus
-                return [(.statusPoll(pi: false), .dsp)]
+                retryAt = now + MevoSeq.armRetryInterval
+                return []
             case .configAck:
                 step = .waitPiAndArmed(pi: false, armed: false)
                 return [(.statusPoll(pi: true), .pi)]

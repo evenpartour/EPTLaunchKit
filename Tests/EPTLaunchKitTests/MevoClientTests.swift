@@ -109,7 +109,7 @@ extension MevoClientEvent {
         #expect(
             bench.sent(from: before) == [
                 "AVR B0 0100", "AVR BF 06000006000000", "AVR B0 0100", "AVR BF 0800000f0001400000", "AVR B0 0100",
-                "AVR BF 08000026" + tee.mevoHex, "AVR B0 0100", "AVR A5 020009", "AVR B0 0100", "AVR A4 06098600190000",
+                "AVR BF 08000026" + tee.mevoHex, "AVR B0 0100", "AVR A5 020009", "AVR B0 0100", "AVR A4 06098600000000",
                 "AVR B0 0100",
                 "PI 82 " + MevoCamConfig.warmup.payload.mevoHex, "PI 83 020105", "PI 81 0101", "PI BF 0600000200000a",
                 "DSP AA 0101", "AVR AA 0101", "AVR B0 0101", "PI AA 0103",
@@ -160,7 +160,8 @@ extension MevoClientEvent {
         #expect(arm.isComplete)
     }
 
-    /// A refused arm (0x94) restarts from the DSP poll, as many times as it takes.
+    /// A refused arm (0x94) restarts from the DSP poll half a second later, as many times as it
+    /// takes: three refusals take at least 1.5 s, not a burst of polls.
     @Test func armRefusalsRestartFromTheDspPoll() throws {
         var bench = Bench()
         bench.device.rule = { request, replies, state in
@@ -179,6 +180,7 @@ extension MevoClientEvent {
                 + ["DSP AA 0101", "AVR AA 0101", "AVR B0 0101"] + [
                     "DSP AA 0101", "AVR AA 0101", "AVR B0 0101", "PI AA 0103",
                 ])
+        #expect(bench.t >= MevoSeq.armRetryInterval * 3)
     }
 
     /// A starting AVR refuses status polls (0x94 [02 30 2A]); each refusal is re-polled a second
