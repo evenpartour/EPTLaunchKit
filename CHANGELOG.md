@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `MevoLowPoint` and `MevoClubResult.lowPoint(clubLengthInches:)`: the swing's low point, which
+  the Mevo+ doesn't send, from the attack angle, the vertical swing plane and the club's length, as
+  FS Golf works it out (R = 0.5 × length + 23.4 in). Nil when the swing plane reads outside 20–90°.
+
 ## 0.2.0 (2026-12-07)
 
 - `MevoSettings.extraParams`: further INT24 AVR params written after the usual three on each
