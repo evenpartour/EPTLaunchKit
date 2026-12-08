@@ -12,13 +12,13 @@ import Testing
     // MARK: Detection modes
 
     @Test func modeNamesAndNumbers() {
-        #expect(MevoMode.named("club-only") == 4 && MevoMode.named("limited") == 9 && MevoMode.named("outdoor") == 8)
+        #expect(MevoMode.named("club-only") == 12 && MevoMode.named("limited") == 9 && MevoMode.named("outdoor") == 8)
         #expect(MevoMode.named("indoor") == 1 && MevoMode.named("putting") == 3 && MevoMode.named("chipping") == 5)
-        #expect(MevoMode.named("13") == 13 && MevoMode.named("Club-Only") == 4 && MevoMode.named("fast") == nil)
-        #expect(MevoMode.describe(4) == "club-only (4)" && MevoMode.describe(13) == "mode 13")
+        #expect(MevoMode.named("13") == 13 && MevoMode.named("Club-Only") == 12 && MevoMode.named("fast") == nil)
+        #expect(MevoMode.describe(12) == "club-only (12)" && MevoMode.describe(13) == "mode 13")
     }
 
-    /// Club-only mode goes to the device as A5 [02 00 04].
+    /// Club-only mode goes to the device as A5 [02 00 0C].
     @Test func clubOnlyModeIsConfigured() throws {
         var bench = Bench()
         bench.client.handshake()
@@ -27,7 +27,31 @@ import Testing
         bench.client.configureCamera()
         bench.client.arm()
         try bench.until(within: .seconds(40)) { $0 == .armed }
-        #expect(bench.sent().contains("AVR A5 020004"))
+        #expect(bench.sent().contains("AVR A5 02000c"))
+    }
+
+    /// A no-ball swing as a Mevo+ sends it in club-only mode: "CLUB TRIGGER" opens a club-only shot
+    /// that completes like a ball shot, with the club result and no ball flight; the 0x36 before
+    /// it is unattached.
+    @Test func clubTriggerIsAClubOnlyShot() throws {
+        var bench = Bench()
+        try bench.connectAndArm()
+        let firstEvent = bench.events.count
+        bench.device.push(shot: FakeShot.noBallSwing())
+        try bench.until { $0.isShotComplete }
+        let kinds = bench.events.dropFirst(firstEvent).map(MevoTranscriptTests.name).filter { $0 != "keepalive" }
+        #expect(kinds.first == "message:36" && kinds.contains("trigger"))
+
+        let shot = try #require(bench.records.last)
+        #expect(shot.state == .complete && shot.isClubOnly && shot.triggerText.contains("CLUB TRIGGER"))
+        #expect(shot.messages.first?.type == 0xE5 && bench.unattached.contains { $0.type == 0x36 })
+        // The device's own signs (directions positive left).
+        let club = try #require(shot.club)
+        #expect(abs(club.preClubSpeed * 2.236_936_29 - 98.0) < 0.1)
+        #expect(abs(club.strikeDirection + 8.44) < 0.01 && abs(club.attackAngle - 3.37) < 0.01)
+        #expect(abs(club.swingPlaneHorizontal + 10.57) < 0.01 && abs(club.swingPlaneVertical - 57.77) < 0.01)
+        #expect(club.faceAngle == 0 && club.dynamicLoft == 0)
+        #expect((shot.flight?.launchSpeed ?? 0) == 0)
     }
 
     // MARK: Club-only swings and unattached messages

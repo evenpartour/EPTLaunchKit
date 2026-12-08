@@ -37,7 +37,7 @@ public struct MevoShotMessage: Equatable, Sendable {
     public var isClubData: Bool { type == MevoType.clubResult || type == MevoType.clubPrc }
 }
 
-/// One shot: every message from its "BALL TRIGGER" to the re-arm (or the next trigger, or the end
+/// One shot: every message from its trigger ("BALL TRIGGER" or "CLUB TRIGGER") to the re-arm (or the next trigger, or the end
 /// of the connection), in arrival order, and the current values, the latest of each kind.
 ///
 /// Revisions: `messages` is append-only, so an early E8 and every D4, ED and EF the device sends,
@@ -65,8 +65,8 @@ public struct MevoShotRecord: Identifiable, Equatable, Sendable {
     public enum Trigger: String, Sendable, Equatable {
         /// "BALL TRIGGER".
         case ball
-        /// Club data with no ball trigger (a swing with no ball, e.g. speed training in club-only
-        /// mode): the trigger time is the first club message's arrival.
+        /// A swing with no ball (speed training in club-only mode): "CLUB TRIGGER", timed from that
+        /// text; or club data with no trigger at all, timed from the first club message.
         case club
     }
 
@@ -119,8 +119,9 @@ public struct MevoShotRecord: Identifiable, Equatable, Sendable {
 /// event of the poll that took it.
 ///
 /// Nothing is dropped: a message that arrives outside any shot is kept in `unattached` for the
-/// caller to take (`takeUnattached`). Club data (0xED, 0xEE) outside a shot starts a club-only
-/// shot (a swing with no ball: no BALL TRIGGER), unless a ball shot ended less than
+/// caller to take (`takeUnattached`). A "CLUB TRIGGER" starts a club-only shot, as a "BALL
+/// TRIGGER" starts a ball shot. Club data (0xED, 0xEE) outside a shot also starts a club-only
+/// shot (a swing with no ball and no trigger text), unless a ball shot ended less than
 /// `lateWindow` before (then it is a late message of that shot and goes to `unattached`). A
 /// club-only shot ends at the client's shot completion, the next trigger, the connection's end,
 /// or `clubOnlySettle` after its last club message (`tick`).
@@ -160,17 +161,22 @@ public struct MevoShotAssembler: Sendable {
             let message = MevoShotMessage(
                 source: env.source, type: env.type, payload: env.payload, message: env.message,
                 received: env.received, receivedAt: wallClock(env.received))
-            if case .shotText(let text) = env.message, text.isBallTrigger {
+            if case .shotText(let text) = env.message, text.isTrigger {
                 if var open = current {
                     open.state = .endedByNextTrigger
                     out.append(open)
                 }
                 count += 1
-                current = MevoShotRecord(
+                var shot = MevoShotRecord(
                     id: UUID(), number: count, triggerText: text, triggered: env.received,
                     triggeredAt: message.receivedAt, messages: [message], revision: 0, state: .open,
                     settings: settings)
-                out.append(current!)
+                if text.isClubTrigger {
+                    shot.trigger = .club
+                    lastClubMessage = env.received
+                }
+                current = shot
+                out.append(shot)
             } else if current == nil, message.isClubData,
                 lastShotEnded.map({ env.received - $0 >= Self.lateWindow }) ?? true
             {

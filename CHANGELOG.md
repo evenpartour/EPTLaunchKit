@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Club-only is mode 12, not 4.** `MevoMode.clubOnly` was ironsight's 4, which on a Mevo+ (AVR 0.39)
+  arms like putting with the club trigger off, so no-ball swings were missed. Mode 12 arms with the
+  club trigger on. Mode 4 stays available as `MevoMode.shortIndoor4`.
+- A "CLUB TRIGGER" text now starts a shot, like "BALL TRIGGER": the client reports `trigger` and the
+  assembler opens a club-only shot that completes with the club result. `MevoType.clubTriggerNotice`
+  (0x36), the empty frame before a trigger, is named.
 - visionOS dropped from the supported platforms: the package supports iOS 18, macOS 15 and tvOS 18.
   Swift Package Manager may still build it for visionOS, but nobody tests it there.
 - Contribution docs: CONTRIBUTING.md, a Code of Conduct (Contributor Covenant 2.1), SECURITY.md,

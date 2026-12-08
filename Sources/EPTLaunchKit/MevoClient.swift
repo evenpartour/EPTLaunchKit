@@ -22,7 +22,7 @@ public enum MevoClientEvent: Equatable, Sendable {
     case cameraConfigured(fusion: Bool)
     /// Armed and waiting for a shot.
     case armed
-    /// "BALL TRIGGER".
+    /// "BALL TRIGGER" or "CLUB TRIGGER".
     case trigger
     /// A shot result as it arrived, between `trigger` and `shotComplete`.
     case shotDatum(MevoShotDatum)
@@ -346,7 +346,7 @@ public struct MevoClient: Sendable {
 
         // 9. Shot detection.
         if case .shotText(let text) = env.message {
-            if text.isBallTrigger {
+            if text.isTrigger {
                 shotInProgress = true
                 triggerTime = now
                 isArmed = false

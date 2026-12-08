@@ -36,6 +36,9 @@ public enum MevoType {
     public static let prodInfo: UInt8 = 0xFD
     // Responses (device → app)
     public static let camImageAvailable: UInt8 = 0x84
+    /// Empty, from the AVR, just before a trigger. In club-only mode it comes for every swing; in
+    /// outdoor mode (club trigger on) a swing with no ball gives this and nothing more.
+    public static let clubTriggerNotice: UInt8 = 0x36
     public static let sensorActivationResponse: UInt8 = 0x89
     public static let configNack: UInt8 = 0x94
     public static let configAck: UInt8 = 0x95
@@ -76,14 +79,23 @@ public enum MevoType {
     }
 }
 
-/// Detection modes (0xA5 commsIndex), as ironsight's docs/WIRE.md §7 lists them.
+/// Detection modes (0xA5 commsIndex), from ironsight's docs/WIRE.md §7 and a scan of modes 0–20 on
+/// a Mevo+ (AVR 0.39, DSP tag BM17.03). Each arms with an "ARMED DetectionMode=N" text, its radar
+/// settings and its club trigger state. Modes 6, 7 and 13–20 arm as 9. Modes 8, 11 and 12 arm with
+/// "ClubTrigger Enabled"; the others with it disabled.
 public enum MevoMode {
     /// Indoor, short flight.
     public static let indoor: UInt8 = 1
-    /// Short indoor: putting.
+    /// Short indoor: putting. MaxVel 30 m/s (about 67 mph).
     public static let putting: UInt8 = 3
-    /// Club swing only: no ball tracking (untested in ironsight). For speed training with no ball.
-    public static let clubOnly: UInt8 = 4
+    /// Listed by ironsight as "Club Swing Only", but on the Mevo+ it arms like putting (MaxVel
+    /// 30 m/s, club trigger off): no-ball swings with a weighted speed trainer gave one false
+    /// 22 mph "ball" and nothing else.
+    public static let shortIndoor4: UInt8 = 4
+    /// Club swing only, for speed training with no ball: MaxVel 120 m/s, club trigger on. A swing
+    /// comes as an empty 0x36, a "CLUB TRIGGER" text, a D4 with ball speed 0 and an ED with club
+    /// speed, path, attack angle and swing plane (face and dynamic loft 0).
+    public static let clubOnly: UInt8 = 12
     /// Short indoor: chipping.
     public static let chipping: UInt8 = 5
     /// "Outdoor" in FS Golf: the ball must fly freely.
@@ -97,14 +109,14 @@ public enum MevoMode {
         ("chipping", chipping), ("club-only", clubOnly),
     ]
 
-    /// A mode by name ("club-only") or number ("4"); nil for anything else.
+    /// A mode by name ("club-only") or number ("12"); nil for anything else.
     public static func named(_ text: String) -> UInt8? {
         let text = text.lowercased()
         if let found = names.first(where: { $0.name == text }) { return found.mode }
         return UInt8(text)
     }
 
-    /// "club-only (4)", "mode 13".
+    /// "club-only (12)", "mode 13".
     public static func describe(_ mode: UInt8) -> String {
         names.first { $0.mode == mode }.map { "\($0.name) (\(mode))" } ?? "mode \(mode)"
     }
@@ -535,7 +547,7 @@ public enum MevoMessage: Equatable, Sendable {
     case flightResultV1(MevoFlightResultV1)
     case clubResult(MevoClubResult)
     case spinResult(MevoSpinResult)
-    /// 0xE5 shot progress: "BALL TRIGGER", "PROCESSED", "IDLE".
+    /// 0xE5 shot progress: "BALL TRIGGER", "CLUB TRIGGER", "PROCESSED", "IDLE".
     case shotText(String)
     case dspDebug
     /// Any other type, including bulk tracking data this port does not decode; the payload is in

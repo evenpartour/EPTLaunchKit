@@ -246,6 +246,9 @@ public struct MevoSpinResult: Equatable, Sendable, Codable {
 
 extension String {
     var isBallTrigger: Bool { contains("BALL TRIGGER") }
+    /// "CLUB TRIGGER": a swing with no ball, in a mode with the club trigger on (`MevoMode.clubOnly`).
+    var isClubTrigger: Bool { contains("CLUB TRIGGER") }
+    var isTrigger: Bool { isBallTrigger || isClubTrigger }
     var isProcessed: Bool { contains("PROCESSED") }
     var isIdle: Bool { contains("IDLE") }
     /// An "ARMED…" text that is not "ARMED CANCELLED".
