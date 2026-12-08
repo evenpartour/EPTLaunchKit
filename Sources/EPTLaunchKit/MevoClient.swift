@@ -286,6 +286,12 @@ public struct MevoClient: Sendable {
             }
         }
 
+        // 3a. A refused arm, tried again when due.
+        if case .arm(var seq) = active {
+            send(seq.checkTimers(now))
+            active = .arm(seq)
+        }
+
         // 3b. Shot drain timeout.
         if case .shot(var seq) = active {
             send(seq.checkTimers(now))

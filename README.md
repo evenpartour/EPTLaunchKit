@@ -11,7 +11,8 @@ macOS 15 and tvOS 18.
 
 It is a Swift port of [ironsight](https://github.com/divotmaker/ironsight) by Eric Thill
 (MIT OR Apache-2.0), the Rust client library for the Mevo+ protocol. The protocol knowledge is
-ironsight's; this port is checked byte for byte against transcripts of ironsight's client.
+ironsight's; this port is checked byte for byte against transcripts of ironsight's client, except
+where it departs on purpose (`MevoTranscriptTests.departures`).
 
 ## Disclaimer
 
