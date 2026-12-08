@@ -7,6 +7,11 @@
   `position(at:)`, `landing`, `apex`, `points(count:)` and `forwardFraction(at:)`. Nil for a model
   failure, a ball that didn't fly, or a path that doesn't land within 1 m or 5% of the carry. On a
   Mevo+ it landed within 3 cm of the device's own landing spot.
+- `MevoShotNumbers` and `MevoShotRecord.numbers`: a shot's numbers as a golfer reads them, in FS
+  Golf's units (mph, yards, feet) and signs, directions positive **right** (the device's are positive
+  left). Ball, flight, spin and club numbers, curve, descent angle, face to path and spin loft (the 3D
+  angle, which matched FS Golf's within 0.12° on 232 shots); `isEstimated` when only the early 0xE8
+  result was usable. A value the device didn't measure is nil, never 0.
 
 ## 0.3.0 (2026-12-08)
 
