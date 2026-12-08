@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `MevoFlightPath`: where the ball is during its flight, from the trajectory polynomials of a full
+  result (0xD4), in metres with the side positive **right** (the device's is positive left):
+  `position(at:)`, `landing`, `apex`, `points(count:)` and `forwardFraction(at:)`. Nil for a model
+  failure, a ball that didn't fly, or a path that doesn't land within 1 m or 5% of the carry. On a
+  Mevo+ it landed within 3 cm of the device's own landing spot.
+
 ## 0.3.0 (2026-12-08)
 
 - `MevoLowPoint` and `MevoClubResult.lowPoint(clubLengthInches:)`: the swing's low point, which
