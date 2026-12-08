@@ -119,6 +119,26 @@ extension MevoClientEvent {
         #expect(bench.client.isArmed)
     }
 
+    /// Extra params go out after the usual three, in id order, each committed like them, and before
+    /// the mode and radar cal.
+    @Test func extraParamsAreWrittenAfterTheUsualOnes() throws {
+        var bench = Bench()
+        bench.client.handshake()
+        try bench.until { $0.isHandshake }
+        let before = bench.device.sent.count
+        var settings = MevoSettings()
+        settings.extraParams = [0x08: 1, 0x07: -2]
+        bench.client.configure(settings)
+        try bench.until(within: .seconds(10)) { $0 == .configured }
+        let sent = bench.sent(from: before)
+        let tee = try #require(sent.firstIndex { $0.hasPrefix("AVR BF 08000026") })
+        #expect(
+            Array(sent[(tee + 1)...].prefix(5)) == [
+                "AVR B0 0100", "AVR BF 06000007fffffe", "AVR B0 0100", "AVR BF 06000008000001", "AVR B0 0100",
+            ])
+        #expect(sent.firstIndex { $0.hasPrefix("AVR A5") }! > tee + 4)
+    }
+
     /// Firmware BM17.04 sends the ARMED text before the PI status (FakeMevo's order); older
     /// firmware sends the PI status first. Either arms.
     @Test func armsInEitherOrder() throws {

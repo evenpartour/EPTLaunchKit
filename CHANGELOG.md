@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `MevoSettings.extraParams`: further INT24 AVR params written after the usual three on each
+  configuration, for experiments (it found that param 0x08 turns the club trigger on). Empty by
+  default, so nothing changes unless it's set.
 - A raw frame's ack or refusal names the command type that was sent (0xB0 for the arm), not the
   device's copy with its top bit cleared (0x30).
 

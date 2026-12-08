@@ -356,6 +356,10 @@ public struct MevoSettings: Equatable, Sendable, Codable {
     public var radarCal: MevoRadarCal
     /// The camera mode: standard, or a Fusion mode applied after the warm-up.
     public var camera: MevoCameraMode
+    /// Further INT24 AVR params, by id, written after the usual three on every configuration: for
+    /// experiments. Undocumented params can change how the device behaves, and it may keep them after
+    /// a power cycle; an empty map (the default) writes nothing extra.
+    public var extraParams: [UInt8: Int32] = [:]
 
     /// Settings; the defaults are limited flight with a standard ball, the ball 2438 mm (8 ft) away,
     /// on the same flat surface as the device (hitting surface height 0).
@@ -381,12 +385,14 @@ public struct MevoSettings: Equatable, Sendable, Codable {
         teeHeightM = try c.decode(Double.self, forKey: .teeHeightM)
         radarCal = try c.decode(MevoRadarCal.self, forKey: .radarCal)
         camera = (try? c.decodeIfPresent(MevoCameraMode.self, forKey: .camera)) ?? .standard
+        extraParams = (try? c.decodeIfPresent([UInt8: Int32].self, forKey: .extraParams)) ?? [:]
     }
 
     var avr: MevoAvrSettings {
         MevoAvrSettings(
             mode: mode,
-            params: [(0x06, .int24(Int32(ballType))), (0x0F, .float40(trackFraction)), (0x26, .float40(teeHeightM))],
+            params: [(0x06, .int24(Int32(ballType))), (0x0F, .float40(trackFraction)), (0x26, .float40(teeHeightM))]
+                + extraParams.sorted { $0.key < $1.key }.map { ($0.key, .int24($0.value)) },
             radarCal: radarCal)
     }
 }
