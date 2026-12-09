@@ -135,6 +135,7 @@ public struct MevoFlightResultV1: Equatable, Sendable, Codable {
 /// The club result (0xED), sent during the shot and again for the 0x6D request.
 public struct MevoClubResult: Equatable, Sendable, Codable {
     public var clubPRCPoints: UInt8
+    /// Bit 0x2000: the club's path and attack angle were measured (``pathMeasured``).
     public var flags: Int32
     public var preClubSpeed: Double
     public var postClubSpeed: Double
@@ -264,4 +265,12 @@ extension String {
     var isIdle: Bool { contains("IDLE") }
     /// An "ARMED…" text that is not "ARMED CANCELLED".
     var isArmedText: Bool { contains("ARMED") && !contains("CANCELLED") }
+}
+
+extension MevoClubResult {
+    /// The club's path and attack angle were measured: flag bit 0x2000. Without it both read 0
+    /// and mean nothing (FS Golf shows "-"); the face angle and dynamic loft can still be measured
+    /// (an Xi's camera reads them on a chip). On a Mevo+ the bit was set on every shot with a
+    /// path and clear on every slow chip without one (142 shots, two sessions).
+    public var pathMeasured: Bool { flags & 0x2000 != 0 }
 }
