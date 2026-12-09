@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-12-08)
 
 - `MevoFlightPath`: where the ball is during its flight, from the trajectory polynomials of a full
   result (0xD4), in metres with the side positive **right** (the device's is positive left):

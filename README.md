@@ -42,7 +42,7 @@ Swift Package Manager:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/evenpartour/EPTLaunchKit", from: "0.3.0"),
+    .package(url: "https://github.com/evenpartour/EPTLaunchKit", from: "0.4.0"),
 ],
 targets: [
     .target(name: "MyApp", dependencies: ["EPTLaunchKit"]),
