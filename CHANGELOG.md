@@ -14,6 +14,10 @@
   left). Ball, flight, spin and club numbers, curve, descent angle, face to path and spin loft (the 3D
   angle, which matched FS Golf's within 0.12° on 232 shots); `isEstimated` when only the early 0xE8
   result was usable. A value the device didn't measure is nil, never 0.
+- `MevoConnectionPolicy.alignsTimeSyncToSecond` and `MevoClient.timeSyncWallClock`: send the
+  handshake's time sync at the start of a whole second, so the device's clock starts within the
+  link's latency of the host's instead of up to a second behind (it takes whole seconds). Off by
+  default, which keeps ironsight's behaviour.
 
 ## 0.3.0 (2026-12-08)
 
