@@ -4,7 +4,7 @@
 
 Swift library for FlightScope Mevo+ launch monitors (not affiliated with FlightScope).
 
-EPT LaunchKit connects to a Mevo+ over its Wi-Fi network, runs the device's handshake, configures
+EPT LaunchKit connects to a Mevo+ over its Wi-Fi network or via FlightScope's Strapless WiFi, runs the device's handshake, configures
 it, arms it and streams shots: ball flight, club and spin results, as the device revises them.
 It is written in Swift with no dependencies beyond Foundation, Network and os, for iOS 18, iPadOS 18,
 macOS 15 and tvOS 18.
