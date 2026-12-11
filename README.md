@@ -20,6 +20,23 @@ This project is not affiliated with or endorsed by FlightScope (Pty) Ltd. "Mevo"
 "FlightScope" are trademarks of their owner, used here only to say which device the library
 works with.
 
+## What the numbers are
+
+EPT LaunchKit passes on what the Mevo+ itself sends, decoded but not corrected. It does not model
+ball flight. Indoors, in limited-flight mode, the radar sees only the first few metres of flight.
+So carry, total, curve, lateral and spin axis are the device's own estimates from the launch, and
+club path, face and swing plane are its own reads.
+
+They are not the numbers FlightScope's own app shows for the same shot. The app runs its own
+ball-flight model, with temperature and other weather settings, and corrects the club data when
+the camera tracks the shot (Fusion). Side by side on the same swings, the app's carry differed from
+the device's by several yards on full swings, longer on the driver and shorter on full wedges. Its
+club path and swing plane differed by a few degrees, by an amount that depends on the club.
+
+Ball speed, launch angles and spin are the device's measurements, and they agree closely with the
+app's. If your software needs ball flight accurate to the yard, start from those and plan to build
+and validate your own flight model and club-data corrections on top, against a reference you trust.
+
 ## Tested hardware
 
 | Device | Status |
