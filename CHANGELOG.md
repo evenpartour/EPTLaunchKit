@@ -14,6 +14,11 @@
   each with the bytes to send. From the camera: `MevoGVPStatus`, `MevoGVPLog`, `MevoGVPResult` (the
   ball and club points it found) and `MevoGVPVideoAvailable`. These are ordinary shot requests, the
   same FS Golf makes; nothing on this port touches identity or licensing.
+- [docs/protocol-notes.md](docs/protocol-notes.md): protocol observations beyond what the library
+  models. The first is FS Golf's Raw Fusion setup of a Mevo+ (AVR 0.39): the AVR params it writes
+  and in what order, its radar calibration, and how its camera setup differs from ironsight's. Its
+  Raw Fusion configuration is `MevoCamConfig.rawFusion` byte for byte, which a test now pins. The
+  library's own sequence is unchanged.
 - Documented: `MevoClubResult.swingPlaneHorizontal` and `swingPlaneVertical` are what FS Golf calls
   Swing H and Swing V, and FS Golf shows them as they are for a swing with no ball (with a ball and
   Raw Fusion camera tracking it shows its own). On a Mevo+ the club path is Swing H + attack angle ÷
