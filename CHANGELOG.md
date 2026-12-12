@@ -14,6 +14,10 @@
   each with the bytes to send. From the camera: `MevoGVPStatus`, `MevoGVPLog`, `MevoGVPResult` (the
   ball and club points it found) and `MevoGVPVideoAvailable`. These are ordinary shot requests, the
   same FS Golf makes; nothing on this port touches identity or licensing.
+- Documented: `MevoClubResult.swingPlaneHorizontal` and `swingPlaneVertical` are what FS Golf calls
+  Swing H and Swing V, and FS Golf shows them as they are for a swing with no ball (with a ball and
+  Raw Fusion camera tracking it shows its own). On a Mevo+ the club path is Swing H + attack angle ÷
+  tan(Swing V), within 0.03° on 95% of 484 club results; a test pins the layout and the relation.
 
 ## 0.4.0 (2026-12-08)
 

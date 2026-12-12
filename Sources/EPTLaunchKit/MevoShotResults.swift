@@ -139,7 +139,9 @@ public struct MevoClubResult: Equatable, Sendable, Codable {
     public var flags: Int32
     public var preClubSpeed: Double
     public var postClubSpeed: Double
-    /// Club path, positive left.
+    /// Club path, positive left. On a Mevo+ it is ``swingPlaneHorizontal`` + ``attackAngle`` ÷
+    /// tan(``swingPlaneVertical``): within 0.03° on 95% of 484 club results with a measured path
+    /// (``pathMeasured``), 0.3° at worst.
     public var strikeDirection: Double
     public var attackAngle: Double
     /// Positive left.
@@ -147,8 +149,12 @@ public struct MevoClubResult: Equatable, Sendable, Codable {
     public var dynamicLoft: Double
     public var smashFactor: Double
     public var dispersionCorrection: Double
-    /// Positive left.
+    /// The swing plane's direction, degrees, positive left: FS Golf's "Swing H" (INT24 at payload
+    /// byte 29, in 0.01°). For a swing with no ball FS Golf shows it as it is, to 0.05°; with a ball
+    /// and the Raw Fusion camera tracking the shot, FS Golf shows a value of its own instead.
     public var swingPlaneHorizontal: Double
+    /// The swing plane's tilt from the ground, degrees: FS Golf's "Swing V" (INT24 at payload byte
+    /// 32, in 0.01°), shown by FS Golf as ``swingPlaneHorizontal`` is.
     public var swingPlaneVertical: Double
     public var clubAzimuth: Double
     public var clubElevation: Double
