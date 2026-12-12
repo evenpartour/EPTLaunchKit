@@ -199,6 +199,31 @@ extension MevoClientEvent {
         #expect(!idle.client.isArmed)
     }
 
+    /// A club change asked for between a shot's trigger and its PROCESSED waits for the shot: the
+    /// shot completes and re-arms, then the disarm, the write and the arm again.
+    @Test func clubClassWaitsForTheShotInProgress() throws {
+        var bench = Bench()
+        try bench.connectAndArm()
+        let before = bench.device.sent.count
+        bench.device.push(shot: try FakeShot.fullSwing())
+        try bench.until { $0 == .trigger }
+        let firstEvent = bench.events.count
+        bench.client.configureClubClass(.iron)
+        try bench.until { $0.isShotComplete }
+        try bench.until(within: .seconds(40)) { $0 == .armed }
+        #expect(
+            bench.sent(from: before).filter { !$0.contains(" AA ") } == [
+                "AVR 69 ", "AVR 69 ", "AVR 6D ", "AVR B0 0101",
+                "AVR B0 0100", "AVR B0 0100", "AVR BF 06000016000001", "AVR B0 0100", "AVR B0 0101",
+            ])
+        let events = bench.events.dropFirst(firstEvent).filter {
+            $0.isShotComplete || $0 == .disarmed || $0 == .configured || $0 == .armed
+        }
+        #expect(events.count == 4 && events.first?.isShotComplete == true)
+        #expect(Array(events.dropFirst()) == [.disarmed, .configured, .armed])
+        #expect(bench.client.isArmed)
+    }
+
     /// Firmware BM17.04 sends the ARMED text before the PI status (FakeMevo's order); older
     /// firmware sends the PI status first. Either arms.
     @Test func armsInEitherOrder() throws {

@@ -111,6 +111,16 @@ public struct MevoClient: Sendable {
         case arm
         case disarm
         case keepalive
+
+        /// Waits for a shot in progress (from its trigger to its re-arm) to finish before it starts.
+        /// Started between the trigger and PROCESSED, the club class write would take PROCESSED for
+        /// itself, and the shot would never finish.
+        var waitsForShot: Bool {
+            switch self {
+            case .configureAvr(let settings): settings.rearms
+            default: false
+            }
+        }
     }
 
     struct CameraFollowUp: Sendable {
@@ -217,7 +227,8 @@ public struct MevoClient: Sendable {
 
     /// The club class alone (param 0x16), as FS Golf writes it when the golfer picks another club:
     /// the config gate, the param and its commit, with no mode or radar cal. An armed device is
-    /// disarmed first and armed again after. Reports `.configured` (and `.armed` after a re-arm).
+    /// disarmed first and armed again after; a shot in progress finishes first. Reports `.configured`
+    /// (and `.armed` after a re-arm).
     public mutating func configureClubClass(_ clubClass: MevoClubClass) {
         queue.append(.configureAvr(.clubClass(clubClass)))
     }
@@ -280,8 +291,8 @@ public struct MevoClient: Sendable {
             queue.append(.arm)
         }
 
-        // 2. Start the next queued operation when idle.
-        if active == nil, !queue.isEmpty {
+        // 2. Start the next queued operation when idle (unless it waits for a shot to end).
+        if active == nil, let next = queue.first, !(next.waitsForShot && shotInProgress) {
             startOp(queue.removeFirst(), now)
             if let event = readyEvent {
                 readyEvent = nil
