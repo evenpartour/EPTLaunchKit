@@ -67,3 +67,24 @@ chipping for most of the session).
 
 This library still sends ironsight's sequence. These notes are for anyone matching FS Golf more
 closely; none of these differences has been tried from this library on a device yet.
+
+## Why the camera matters for club data
+
+Seen in the same session. FS Golf's club data comes from two places, and which one depends on the
+camera:
+
+- **When the camera tracked the shot** (a `RESULT` arrived on port 1258), FS Golf shows its own
+  swing direction, swing plane, attack angle, club path and face, not the device's. They differed from
+  the device's own reads (0xED) by an amount that depends on the club, root mean square over the
+  session: swing plane by about 2.9° on a 5-iron and 7.9° on the driver, club path by 2.5–2.8° on
+  irons and 1.0° on the driver. The spin axis and lateral follow: on the 5-iron, the device's spin
+  axis was 6.1° from FS Golf's and its lateral 12.7 yd.
+- **When it didn't** (no `RESULT`, or a camera `LOG` saying too few raw files were found), FS Golf
+  showed the device's own numbers, to within rounding.
+- **Tracking can stop mid-session** with no setting change: a run of shots
+  got no `RESULT` while the radar kept reporting.
+
+So the device's 0xED numbers alone are not what FS Golf shows on tracked shots, and nothing in the
+radar's messages was seen to say whether a shot was tracked: port 1258 does. Anyone who may later want to
+compare or recompute club data should keep the camera port's messages with each shot. Shots recorded
+without them can't be told apart.
