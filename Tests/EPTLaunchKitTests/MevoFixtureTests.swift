@@ -155,4 +155,19 @@ import Testing
         #expect(abs(swingDirection - ed.swingPlaneHorizontal) < 0.5)
         #expect(ed.faceAngle < ed.strikeDirection)
     }
+
+    /// Swing H and Swing V, as FS Golf names them, are INT24 at payload bytes 29 and 32, in 0.01°.
+    /// The Mevo+'s path is the swing plane's direction plus the attack angle over the tangent of the
+    /// plane's tilt (here a club-only swing from a Mevo+ on AVR 0.39).
+    @Test func swingPlaneIsSwingHAndV() throws {
+        var p = [UInt8](repeating: 0, count: 167)
+        p.replaceSubrange(29 ..< 32, with: [0xFF, 0xFB, 0xEB])  // −10.45°
+        p.replaceSubrange(32 ..< 35, with: [0x00, 0x16, 0x6D])  // 57.41°
+        let ed = try MevoClubResult.decode(p)
+        #expect(ed.swingPlaneHorizontal == -10.45 && ed.swingPlaneVertical == 57.41)
+
+        let swing = try MevoClubResult.decode(FakeShot.noBallED)
+        let path = swing.swingPlaneHorizontal + swing.attackAngle / tan(swing.swingPlaneVertical * .pi / 180)
+        #expect(swing.pathMeasured && abs(path - swing.strikeDirection) < 0.02)
+    }
 }
