@@ -23,6 +23,11 @@
   Swing H and Swing V, and FS Golf shows them as they are for a swing with no ball (with a ball and
   Raw Fusion camera tracking it shows its own). On a Mevo+ the club path is Swing H + attack angle ÷
   tan(Swing V), within 0.03° on 95% of 484 club results; a test pins the layout and the relation.
+- `MevoCameraTrackingMonitor`: tells when the Mevo+ camera stops tracking shots. Each TRIGGER is
+  reported tracked when its RESULT comes, or not when the camera logs "Too few RAW files found"
+  (`MevoGVPLog.isTooFewRawFiles`) or no RESULT comes within 6 s; `isTracking` says how the latest
+  shot went. One Mevo+ in Raw Fusion stopped tracking for about an hour this way. Detection only:
+  bringing the camera back is left to the caller.
 
 ## 0.4.0 (2026-12-08)
 
