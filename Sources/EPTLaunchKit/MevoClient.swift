@@ -215,6 +215,13 @@ public struct MevoClient: Sendable {
     /// The detection mode alone (a mode change). An armed device is disarmed first.
     public mutating func configureMode(_ mode: UInt8) { queue.append(.configureAvr(.modeOnly(mode))) }
 
+    /// The club class alone (param 0x16), as FS Golf writes it when the golfer picks another club:
+    /// the config gate, the param and its commit, with no mode or radar cal. An armed device is
+    /// disarmed first and armed again after. Reports `.configured` (and `.armed` after a re-arm).
+    public mutating func configureClubClass(_ clubClass: MevoClubClass) {
+        queue.append(.configureAvr(.clubClass(clubClass)))
+    }
+
     /// Camera configuration. An armed device is disarmed first.
     ///
     /// With `followUp` (a Fusion preset), that configuration is sent `after` the time this one is
@@ -427,6 +434,7 @@ public struct MevoClient: Sendable {
         case .configureAvr(let settings):
             if isArmed {
                 queue.insert(op, at: 0)
+                if settings.rearms { queue.insert(.arm, at: 1) }
                 startDisarm()
             } else {
                 let (seq, actions) = MevoAvrConfigSequencer.start(settings)

@@ -362,6 +362,21 @@ public actor MevoConnection {
         })
     }
 
+    /// Writes the club class alone (``MevoClient/configureClubClass(_:)``), as FS Golf does when the
+    /// golfer picks another club. An armed device is disarmed first; it is armed again after this
+    /// returns (`events` reports `armed`), and may refuse the arm for a few seconds, as it does
+    /// for FS Golf. The club class is kept for the reconnects of a `run`.
+    public func configureClubClass(_ clubClass: MevoClubClass) async throws {
+        guard connection != nil, ended == nil else { throw MevoConnectionError.notConnected }
+        settings?.clubClass = clubClass
+        assembler.settings = settings
+        // A `configured` no step waited for is not this write's.
+        unclaimed.removeAll { $0 == .configured }
+        client.configureClubClass(clubClass)
+        pump()
+        _ = try await wait(for: { $0 == .configured })
+    }
+
     /// Arms the device. After a full configuration the Mevo+ may refuse for up to ~30 s; the arm
     /// retries until the operation timeout.
     public func arm() async throws {
@@ -411,6 +426,7 @@ public actor MevoConnection {
         async
     {
         stopped = false
+        var settings = settings
         var failures = 0
         // When the device last answered; the run's start counts as the first.
         var reached = clock.now()
@@ -431,6 +447,8 @@ public actor MevoConnection {
                 close(reason, report: true)
             }
             if stopped || Task.isCancelled { break }
+            // A club class set during the session (`configureClubClass`) outlives it.
+            if let clubClass = self.settings?.clubClass { settings.clubClass = clubClass }
             if clock.now() - started >= policy.resetAfter { failures = 0 }
             if !reason.isUnreachable { reached = clock.now() }
             let delay = policy.delay(after: reason, failures: failures, unreached: clock.now() - reached)

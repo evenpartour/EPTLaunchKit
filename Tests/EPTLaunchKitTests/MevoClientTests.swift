@@ -139,6 +139,66 @@ extension MevoClientEvent {
         #expect(sent.firstIndex { $0.hasPrefix("AVR A5") }! > tee + 4)
     }
 
+    /// A club class in the settings is param 0x16, INT24, after the usual three and before the extra
+    /// params; FS Golf's training club is −1. Without one nothing is written.
+    @Test func clubClassIsWrittenWithTheSettings() throws {
+        for (clubClass, payload) in [(MevoClubClass.wedge, "06000016000002"), (.trainingClub, "06000016ffffff")] {
+            var bench = Bench()
+            bench.client.handshake()
+            try bench.until { $0.isHandshake }
+            let before = bench.device.sent.count
+            var settings = MevoSettings()
+            settings.clubClass = clubClass
+            settings.extraParams = [0x08: 1]
+            bench.client.configure(settings)
+            try bench.until(within: .seconds(10)) { $0 == .configured }
+            let sent = bench.sent(from: before)
+            let tee = try #require(sent.firstIndex { $0.hasPrefix("AVR BF 08000026") })
+            #expect(
+                Array(sent[(tee + 1)...].prefix(5)) == [
+                    "AVR B0 0100", "AVR BF " + payload, "AVR B0 0100", "AVR BF 06000008000001", "AVR B0 0100",
+                ])
+        }
+        var bench = Bench()
+        bench.client.handshake()
+        try bench.until { $0.isHandshake }
+        bench.client.configure(MevoSettings())
+        try bench.until(within: .seconds(10)) { $0 == .configured }
+        #expect(!bench.sent().contains { $0.hasPrefix("AVR BF 06000016") })
+    }
+
+    /// The club class alone, as FS Golf changes it: disarm, then the gate, the param and its commit
+    /// with no mode or radar cal, then the arm again.
+    @Test func clubClassAloneDisarmsWritesAndReArms() throws {
+        var bench = Bench()
+        try bench.connectAndArm()
+        let before = bench.device.sent.count
+        let firstEvent = bench.events.count
+        bench.client.configureClubClass(.iron)
+        try bench.until(within: .seconds(40)) { $0 == .armed }
+        #expect(
+            bench.sent(from: before).filter { !$0.contains(" AA ") } == [
+                "AVR B0 0100", "AVR B0 0100", "AVR BF 06000016000001", "AVR B0 0100", "AVR B0 0101",
+            ])
+        let events = bench.events.dropFirst(firstEvent).filter { $0 == .disarmed || $0 == .configured || $0 == .armed }
+        #expect(events == [.disarmed, .configured, .armed])
+        #expect(bench.client.isArmed)
+
+        // Disarmed already: the write alone, and no arm.
+        var idle = Bench()
+        idle.client.handshake()
+        try idle.until { $0.isHandshake }
+        let start = idle.device.sent.count
+        idle.client.configureClubClass(.wood)
+        try idle.until(within: .seconds(10)) { $0 == .configured }
+        try idle.run(for: .seconds(2))
+        #expect(
+            idle.sent(from: start).filter { !$0.contains(" AA ") } == [
+                "AVR B0 0100", "AVR BF 06000016000000", "AVR B0 0100",
+            ])
+        #expect(!idle.client.isArmed)
+    }
+
     /// Firmware BM17.04 sends the ARMED text before the PI status (FakeMevo's order); older
     /// firmware sends the PI status first. Either arms.
     @Test func armsInEitherOrder() throws {

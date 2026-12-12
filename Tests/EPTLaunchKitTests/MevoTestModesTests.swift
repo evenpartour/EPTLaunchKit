@@ -308,6 +308,11 @@ import Testing
         var fusion = MevoSettings(mode: MevoMode.clubOnly)
         fusion.camera = .rawFusion
         #expect(try JSONDecoder().decode(MevoSettings.self, from: JSONEncoder().encode(fusion)) == fusion)
+        // Settings saved before the club class have none; one saved with it keeps it.
+        #expect(decoded.clubClass == nil)
+        var wedge = MevoSettings()
+        wedge.clubClass = .wedge
+        #expect(try JSONDecoder().decode(MevoSettings.self, from: JSONEncoder().encode(wedge)) == wedge)
 
     }
 }

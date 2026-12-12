@@ -181,6 +181,26 @@ struct MevoLoopbackTests {
         #expect(await connection.waitUntilEnded() == .stopped)
     }
 
+    /// A club change while armed: the connection writes param 0x16 alone and the device is armed
+    /// again after.
+    @Test func clubClassChangeReArms() async throws {
+        let device = try LoopbackMevo(chunk: 64)
+        defer { device.stop() }
+        let port = try await device.start()
+        let connection = MevoConnection(policy: Self.fastPolicy, armMemory: MevoVolatileArmMemory())
+        let events = Collected(connection.events)
+        try await connection.connect(host: "127.0.0.1", port: port)
+        try await connection.configure()
+        try await connection.arm()
+        try await connection.configureClubClass(.wedge)
+        try await events.wait { $0.filter { $0 == .armed }.count == 2 }
+        let clubClass = device.sent.filter { $0.type == 0xBF && $0.payload.count > 3 && $0.payload[3] == 0x16 }
+        #expect(clubClass.map(\.payload) == [[0x06, 0x00, 0x00, 0x16, 0x00, 0x00, 0x02]])
+        let armed = await connection.isArmed
+        #expect(device.armed && armed)
+        await connection.disarm()
+    }
+
     /// The device vanishes mid-shot: the open shot is published as lost with what had arrived, and
     /// `run` reconnects, configures and arms again.
     @Test func dropMidShotThenReconnects() async throws {
