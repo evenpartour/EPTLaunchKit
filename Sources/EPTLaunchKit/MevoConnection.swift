@@ -363,9 +363,10 @@ public actor MevoConnection {
     }
 
     /// Writes the club class alone (``MevoClient/configureClubClass(_:)``), as FS Golf does when the
-    /// golfer picks another club. An armed device is disarmed first; it is armed again after this
-    /// returns (`events` reports `armed`), and may refuse the arm for a few seconds, as it does
-    /// for FS Golf. The club class is kept for the reconnects of a `run`.
+    /// golfer picks another club. A shot in progress finishes first. An armed device is disarmed
+    /// first; it is armed again after this returns (`events` reports `armed`), and may refuse the
+    /// arm for a few seconds, as it does for FS Golf. The club class is kept for the reconnects of
+    /// a `run`.
     public func configureClubClass(_ clubClass: MevoClubClass) async throws {
         guard connection != nil, ended == nil else { throw MevoConnectionError.notConnected }
         settings?.clubClass = clubClass

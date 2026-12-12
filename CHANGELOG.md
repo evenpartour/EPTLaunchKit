@@ -7,7 +7,9 @@
   writes it on every configuration of a Mevo+. Nil by default, which writes nothing, as before.
 - `MevoClient.configureClubClass(_:)` and `MevoConnection.configureClubClass(_:)`: a club change as
   FS Golf makes it: disarm, the param alone (gate, write, commit, no mode or radar cal), then arm
-  again. `run` keeps the club class across reconnects.
+  again. `run` keeps the club class across reconnects. A change asked for between a shot's trigger
+  and its PROCESSED waits for the shot to finish; it used to take PROCESSED for itself, so the shot
+  never finished and the session ended 30 s later.
 - `MevoGVPMessage`: the camera port's (1258) messages as FS Golf and a Mevo+ (AVR 0.39, Raw Fusion)
   exchange them, decoded. From the app, per shot: `MevoGVPTrigger` (from the radar's trigger text:
   FS Golf sends its "at Epoch" time), `MevoGVPConfig` and `MevoGVPExpectedTrack` (ball and club),
