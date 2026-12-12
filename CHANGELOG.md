@@ -8,6 +8,12 @@
 - `MevoClient.configureClubClass(_:)` and `MevoConnection.configureClubClass(_:)`: a club change as
   FS Golf makes it: disarm, the param alone (gate, write, commit, no mode or radar cal), then arm
   again. `run` keeps the club class across reconnects.
+- `MevoGVPMessage`: the camera port's (1258) messages as FS Golf and a Mevo+ (AVR 0.39, Raw Fusion)
+  exchange them, decoded. From the app, per shot: `MevoGVPTrigger` (from the radar's trigger text:
+  FS Golf sends its "at Epoch" time), `MevoGVPConfig` and `MevoGVPExpectedTrack` (ball and club),
+  each with the bytes to send. From the camera: `MevoGVPStatus`, `MevoGVPLog`, `MevoGVPResult` (the
+  ball and club points it found) and `MevoGVPVideoAvailable`. These are ordinary shot requests, the
+  same FS Golf makes; nothing on this port touches identity or licensing.
 - [docs/protocol-notes.md](docs/protocol-notes.md): protocol observations beyond what the library
   models. The first is FS Golf's Raw Fusion setup of a Mevo+ (AVR 0.39): the AVR params it writes
   and in what order, its radar calibration, and how its camera setup differs from ironsight's. Its
