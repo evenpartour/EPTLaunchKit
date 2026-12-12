@@ -153,6 +153,8 @@ user's explicit request.
   tracks FS Golf sends (`MevoGVPTrigger`, `MevoGVPConfig`, `MevoGVPExpectedTrack`, each with the
   bytes to send), and the camera's STATUS, LOG, RESULT (its ball and club points) and
   MT_VIDEO_AVAILABLE.
+- [docs/protocol-notes.md](docs/protocol-notes.md) records what has been observed beyond what the
+  library models, such as how FS Golf sets up a Mevo+ for Raw Fusion.
 
 ## Privacy
 
