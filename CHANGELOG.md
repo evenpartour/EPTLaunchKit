@@ -28,8 +28,8 @@
 - `MevoCameraTrackingMonitor`: tells when the Mevo+ camera stops tracking shots. Each TRIGGER is
   reported tracked when its RESULT comes, or not when the camera logs "Too few RAW files found"
   (`MevoGVPLog.isTooFewRawFiles`) or no RESULT comes within 6 s; `isTracking` says how the latest
-  shot went. One Mevo+ in Raw Fusion stopped tracking for about an hour this way. Detection only:
-  the monitor only tells; `restartCamera` (below) is an unproven way to bring the camera back.
+  shot went. One Mevo+ in Raw Fusion stopped tracking for about an hour this way. It only detects;
+  `restartCamera` (below) is an unproven way to bring the camera back.
 - `MevoCameraState` and `sendCameraState(_:)` on `MevoClient` and `MevoConnection`: camera state N
   to the Pi (0x81 `[01 NN]`), such as the 0 FS Golf sends around its configurations and arms and the
   3 it sends after its camera configuration. What the states mean isn't known.
