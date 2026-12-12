@@ -112,6 +112,15 @@ import Testing
 
     // MARK: Fusion
 
+    /// The Raw Fusion configuration FS Golf sends a Mevo+ (AVR 0.39) is ironsight's preset, byte for
+    /// byte (docs/protocol-notes.md).
+    @Test func rawFusionPresetIsWhatFSGolfSends() {
+        #expect(
+            MevoCamConfig.rawFusion.payload.mevoHex
+                == "3301028001e00000fffb00b400006400c807010001400000ffffffffffffffff00800001f4ffffffffffff0001c00000ffffffff"
+        )
+    }
+
     /// Connects, configures and arms with the warm-up followed by `followUp` after 15 s.
     static func armedWithWarmup(then followUp: MevoCamConfig) throws -> (Bench, configuredAt: Duration) {
         var bench = Bench()

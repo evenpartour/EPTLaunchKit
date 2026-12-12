@@ -1,0 +1,69 @@
+# Protocol notes
+
+What has been observed about the Mevo+ protocol beyond what this library models, so that others can
+build on it. Each note says what was seen, on which device and firmware, and how sure it is. Nothing
+here is something the library does unless it says so.
+
+## FS Golf's Raw Fusion setup of a Mevo+
+
+Seen on one Mevo+ (AVR firmware 0.39, camera software GVP 1.25) with the Pro Package, by recording
+every frame between FS Golf and the device over one session: about 250 shots in limited flight
+(mode 9), chipping (mode 5, FS Golf's short game) and club-only (mode 12, its Swing Training with no
+ball), with Raw Fusion on. The configuration and the camera setup that
+follow FS Golf's handshake differ from ironsight's, as below.
+
+### The AVR configuration
+
+FS Golf uses the same pattern as this library: the config gate (0xB0 `[01 00]`), then each write
+(a param, the mode or the radar cal) followed by another 0xB0 `[01 00]` to commit it. It writes
+more params, some of them twice. A full configuration at connect, in order:
+
+0x01, 0x27, mode, radar cal, 0x07, 0x08, 0x0F, 0x16, 0x06, 0x25, 0x28, 0x29, 0x26, 0x28, 0x07, mode,
+0x25, 0x01, 0x08, radar cal, radar cal, 0x07.
+
+A mode change writes a shorter list: some of the params, the radar cal and the mode.
+
+| Param | Type | FS Golf's value | This library |
+| --- | --- | --- | --- |
+| 0x01 | INT24 | 0 | not written |
+| 0x06 | INT24 | 0 | `ballType`, 0 (standard ball) |
+| 0x07 | INT24 | a five-digit number, two values 2 apart in one configuration; meaning unknown | not written |
+| 0x08 | INT24 | 1 | only through `extraParams` |
+| 0x0F | FLOAT40 | 0.6 | `trackFraction`, 1.0 |
+| 0x16 | INT24 | the club in hand: −1 its 300 g training club, 0 driver and woods, 1 irons and hybrids, 2 wedges | not written |
+| 0x25 | INT24 | 257 (0x0101) | not written |
+| 0x26 | FLOAT40 | 0.0 | `teeHeightM`, 0.0381 |
+| 0x27 | FLOAT40 | 18.0 | not written |
+| 0x28 | FLOAT40 | 1.0 | not written |
+| 0x29 | FLOAT40 | 0.0 | not written |
+
+Every value but 0x07's and 0x16's was the same in every configuration of the session, in all three
+modes. When the golfer picks another club, FS Golf disarms, writes 0x16 alone (gate, write, commit)
+and arms again; the device usually took that arm 0.3 to 4 s later, after up to two refusals
+(0x94).
+
+The radar calibration (0xA4) carries the ball's distance from the device as set in FS Golf, and a
+hitting surface height of 0 in every configuration seen (2445 mm in limited flight and 2430 mm in
+chipping for most of the session).
+
+### The camera
+
+- **Raw Fusion:** the 0x82 configuration FS Golf sends is ironsight's raw Fusion preset
+  (`MevoCamConfig.rawFusion`) byte for byte: 640×480 at 180 fps, raw camera mode 7, Fusion on. A
+  test pins it. The Pi's readback (0x83) sometimes reports exposure 0 where −5 was sent.
+- **No 15 s warm-up:** FS Golf sends Raw Fusion directly, or a 1024×768 configuration and Raw
+  Fusion a fraction of a second after it; it never waited ironsight's 15 s. It also sends the
+  1024×768 one for the camera view on its setup screen, and Raw Fusion again after it. That
+  configuration is not `MevoCamConfig.warmup`: JPEG quality 20, 20 fps, streaming at 20 fps, a ring
+  buffer of 3000 ms before the trigger and 1000 ms after, a raw shutter speed of 0 and every other
+  raw-camera field −1.
+- **Camera start:** after the readback FS Golf sends camera state (0x81) `[01 03]`, twice, where
+  this library sends `[01 01]`, then PI param 0x02 = 0, three times, where this library sends 10.
+- **Camera state polls:** around each configuration and arm FS Golf sends 0x81 `[01 00]`, often
+  several in a row. The Pi acks each and answers with a 0x81 of its own, `[01 01]` or `[01 00]`.
+  What the states mean is not known.
+- **The camera's port 1258:** FS Golf opens it right after the handshake, sends `CONFIG_REQUEST` and
+  a `CONFIG`, and talks to it on every shot.
+
+This library still sends ironsight's sequence. These notes are for anyone matching FS Golf more
+closely; none of these differences has been tried from this library on a device yet.

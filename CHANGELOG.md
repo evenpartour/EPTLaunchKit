@@ -8,6 +8,11 @@
 - `MevoClient.configureClubClass(_:)` and `MevoConnection.configureClubClass(_:)`: a club change as
   FS Golf makes it: disarm, the param alone (gate, write, commit, no mode or radar cal), then arm
   again. `run` keeps the club class across reconnects.
+- [docs/protocol-notes.md](docs/protocol-notes.md): protocol observations beyond what the library
+  models. The first is FS Golf's Raw Fusion setup of a Mevo+ (AVR 0.39): the AVR params it writes
+  and in what order, its radar calibration, and how its camera setup differs from ironsight's. Its
+  Raw Fusion configuration is `MevoCamConfig.rawFusion` byte for byte, which a test now pins. The
+  library's own sequence is unchanged.
 
 ## 0.4.0 (2026-12-08)
 
