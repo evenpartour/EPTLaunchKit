@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-12)
 
 - `MevoClubClass` and `MevoSettings.clubClass`: the kind of club in hand, AVR param 0x16 (−1 for
   FS Golf's 300 g training club, 0 driver and woods, 1 irons and hybrids, 2 wedges), as FS Golf
