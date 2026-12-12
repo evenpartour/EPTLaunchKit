@@ -107,6 +107,15 @@ swing on your own clock, to within the network's delay. It doesn't use the devic
 be a second off after the handshake. Key a camera's clip off it: the Mevo+ says *that* a swing
 happened, and to roughly ±50 ms *when*.
 
+### The club in hand
+
+FS Golf tells the Mevo+ which kind of club the golfer holds: AVR param 0x16, −1 for its 300 g
+training club, 0 for a driver or wood, 1 for an iron or hybrid, 2 for a wedge. Set
+`MevoSettings.clubClass` to send it with the configuration, and call
+`connection.configureClubClass(.iron)` when the golfer changes club: like FS Golf, it disarms,
+writes the param alone and arms again. What the device does with it isn't documented. Left nil,
+nothing is sent, as ironsight does.
+
 ### Another app is using the device
 
 A Mevo+ that is already armed when you connect is normally in use by another app (such as FS

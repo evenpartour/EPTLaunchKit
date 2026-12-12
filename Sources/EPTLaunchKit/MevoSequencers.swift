@@ -386,6 +386,10 @@ public struct MevoSettings: Equatable, Sendable, Codable {
     /// experiments. Undocumented params can change how the device behaves, and it may keep them after
     /// a power cycle; an empty map (the default) writes nothing extra.
     public var extraParams: [UInt8: Int32] = [:]
+    /// The kind of club in the golfer's hands (param 0x16), written after the usual three params and
+    /// before ``extraParams`` when set. FS Golf always writes it; nil (the default) writes nothing,
+    /// as ironsight does.
+    public var clubClass: MevoClubClass?
 
     /// Settings; the defaults are limited flight with a standard ball, the ball 2438 mm (8 ft) away,
     /// on the same flat surface as the device (hitting surface height 0).
@@ -412,28 +416,41 @@ public struct MevoSettings: Equatable, Sendable, Codable {
         radarCal = try c.decode(MevoRadarCal.self, forKey: .radarCal)
         camera = (try? c.decodeIfPresent(MevoCameraMode.self, forKey: .camera)) ?? .standard
         extraParams = (try? c.decodeIfPresent([UInt8: Int32].self, forKey: .extraParams)) ?? [:]
+        clubClass = try? c.decodeIfPresent(MevoClubClass.self, forKey: .clubClass)
     }
 
     var avr: MevoAvrSettings {
-        MevoAvrSettings(
+        let clubClass = clubClass.map { [(MevoClubClass.paramID, MevoParamData.int24($0.rawValue))] } ?? []
+        return MevoAvrSettings(
             mode: mode,
             params: [(0x06, .int24(Int32(ballType))), (0x0F, .float40(trackFraction)), (0x26, .float40(teeHeightM))]
-                + extraParams.sorted { $0.key < $1.key }.map { ($0.key, .int24($0.value)) },
+                + clubClass + extraParams.sorted { $0.key < $1.key }.map { ($0.key, .int24($0.value)) },
             radarCal: radarCal)
     }
 }
 
-/// What the AVR configuration sends: params, the mode and (for a full configuration) the radar cal.
+/// What the AVR configuration sends: params, the mode (unless it is a params-only write) and (for a
+/// full configuration) the radar cal.
 struct MevoAvrSettings: Sendable {
-    var mode: UInt8
+    var mode: UInt8?
     var params: [(id: UInt8, value: MevoParamData)]
     var radarCal: MevoRadarCal?
+    /// When it has to disarm the device first, it arms it again after.
+    var rearms = false
 
     /// The mode alone, for a mode change: the device re-arms sooner after it than after a full set.
     static func modeOnly(_ mode: UInt8) -> MevoAvrSettings { MevoAvrSettings(mode: mode, params: [], radarCal: nil) }
+
+    /// The club class alone, as FS Golf writes it when the golfer picks another club: no mode, no
+    /// radar cal, and an armed device armed again after.
+    static func clubClass(_ clubClass: MevoClubClass) -> MevoAvrSettings {
+        MevoAvrSettings(
+            mode: nil, params: [(MevoClubClass.paramID, .int24(clubClass.rawValue))], radarCal: nil, rearms: true)
+    }
 }
 
 /// B0 `[01 00]` gate → each param write then B0 `[01 00]` → mode set, echo, B0 → radar cal, echo, B0.
+/// A params-only write (no mode) ends after the last param's commit.
 struct MevoAvrConfigSequencer {
     enum Step: Equatable {
         case waitGateAck
@@ -459,15 +476,22 @@ struct MevoAvrConfigSequencer {
         (.paramValue(id: settings.params[i].id, settings.params[i].value), .avr)
     }
 
+    /// After the params: the mode set, or the end of a params-only write.
+    private mutating func afterParams() -> [MevoAction] {
+        guard let mode = settings.mode else {
+            step = .done
+            return []
+        }
+        step = .waitModeEcho
+        return [(.modeSet(mode), .avr)]
+    }
+
     mutating func feed(_ env: MevoEnvelope, _ now: Duration) -> [MevoAction] {
         if MevoSeq.shouldSkipWithModeAck(env, expecting: .avr) { return [] }
         let commit: MevoAction = (.avrConfig(arm: false), .avr)
         switch (step, env.message) {
         case (.waitGateAck, .configAck):
-            if settings.params.isEmpty {
-                step = .waitModeEcho
-                return [(.modeSet(settings.mode), .avr)]
-            }
+            if settings.params.isEmpty { return afterParams() }
             step = .waitParamAck(0)
             return [param(0)]
         case (.waitParamAck(let i), .configAck):
@@ -478,8 +502,7 @@ struct MevoAvrConfigSequencer {
                 step = .waitParamAck(i + 1)
                 return [param(i + 1)]
             }
-            step = .waitModeEcho
-            return [(.modeSet(settings.mode), .avr)]
+            return afterParams()
         case (.waitModeEcho, .modeSet):
             step = .waitModeCommit
             return [commit]

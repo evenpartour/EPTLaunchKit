@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- `MevoClubClass` and `MevoSettings.clubClass`: the kind of club in hand, AVR param 0x16 (−1 for
+  FS Golf's 300 g training club, 0 driver and woods, 1 irons and hybrids, 2 wedges), as FS Golf
+  writes it on every configuration of a Mevo+. Nil by default, which writes nothing, as before.
+- `MevoClient.configureClubClass(_:)` and `MevoConnection.configureClubClass(_:)`: a club change as
+  FS Golf makes it: disarm, the param alone (gate, write, commit, no mode or radar cal), then arm
+  again. `run` keeps the club class across reconnects.
+
 ## 0.4.0 (2026-12-08)
 
 - `MevoFlightPath`: where the ball is during its flight, from the trajectory polynomials of a full

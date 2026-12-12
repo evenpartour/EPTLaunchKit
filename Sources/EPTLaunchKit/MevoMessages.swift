@@ -122,6 +122,33 @@ public enum MevoMode {
     }
 }
 
+/// The kind of club in the golfer's hands, AVR param 0x16 (INT24). FS Golf writes it on every
+/// configuration of a Mevo+ (AVR 0.39), and again on its own whenever the golfer picks another club
+/// (``MevoClient/configureClubClass(_:)``). What the device does with it isn't documented.
+public enum MevoClubClass: Int32, Codable, CaseIterable, Sendable {
+    /// FS Golf's 300 g training club, for swings with no ball: −1.
+    case trainingClub = -1
+    /// Driver and fairway woods: 0.
+    case wood = 0
+    /// Irons and hybrids: 1.
+    case iron = 1
+    /// Wedges: 2.
+    case wedge = 2
+
+    /// The AVR param that carries it.
+    public static let paramID: UInt8 = 0x16
+
+    /// A display name: "Training club", "Wood", "Iron", "Wedge".
+    public var title: String {
+        switch self {
+        case .trainingClub: "Training club"
+        case .wood: "Wood"
+        case .iron: "Iron"
+        case .wedge: "Wedge"
+        }
+    }
+}
+
 /// The camera mode for a session. Every mode reports ball flight and the radar's club data; the
 /// two Fusion modes need FlightScope's Pro Package activated on the device and depend on its
 /// firmware: the wrong one yields no Fusion club data. Fusion is applied as ironsight does: the
