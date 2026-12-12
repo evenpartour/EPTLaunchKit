@@ -142,7 +142,9 @@ struct FakeMevo: Sendable {
         case (.pi, 0x82):
             camConfig = p
             return [reply(.pi, 0x95, [0x02, 0x12, 0x02])]
-        case (.pi, 0x81): return [reply(.pi, 0x95, [0x02, 0x12, 0x01])]
+        case (.pi, 0x81):
+            // The Pi acks a camera state and answers with its own, as a Mevo+ (AVR 0.39) does.
+            return [reply(.pi, 0x95, [0x02, 0x12, 0x01]), reply(.pi, 0x81, [0x01, 0x01])]
         case (.pi, 0xDE):
             var r = [UInt8](repeating: 0, count: 54)
             r[0] = 0x35

@@ -1,5 +1,5 @@
 // EPT LaunchKit. Not a port: telling when the Mevo+ camera stops tracking shots, from its GVP port
-// (1258). Detection only: how to bring the camera back is not known well enough to automate.
+// (1258). Detection only; `MevoConnection.restartCamera()` is an unproven way to bring the camera back.
 
 import Foundation
 
@@ -9,8 +9,9 @@ import Foundation
 /// each TRIGGER with a RESULT about 2 s later (1.6 to 3.1 s seen). On one Mevo+ (AVR 0.39, GVP 1.25)
 /// in Raw Fusion it once stopped tracking for about an hour: on every shot it logged "Too few RAW
 /// files found" about a second after the TRIGGER and sent no RESULT, while the radar's results came
-/// as usual. This reports each shot as tracked or not, so an app can say so; what brings the camera
-/// back is up to the caller.
+/// as usual. This reports each shot as tracked or not, so an app can say so. It doesn't act on it:
+/// ``MevoConnection/restartCamera()`` restarts the camera the way that once brought one back, which
+/// isn't proven, and whether to try it is the caller's choice.
 ///
 /// Clock-free, like ``MevoClient``: tell it each TRIGGER sent and each message received, with the
 /// time on the caller's monotonic clock, and poll it for shots whose RESULT never came.

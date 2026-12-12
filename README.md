@@ -148,6 +148,11 @@ logged "Too few RAW files found" on every shot for about an hour and sent no RES
 radar's results came as usual. `MevoCameraTrackingMonitor` watches for that: tell it each TRIGGER
 sent and each camera message received, poll it, and it reports every shot as tracked or not.
 
+To try to bring the camera back, `connection.restartCamera()` restarts it the way FS Golf's cold
+start did when that once brought one back: it disarms, sends camera states 0 and 3 around the
+camera configuration, and arms again. It comes from one observed recovery and isn't proven;
+[docs/protocol-notes.md](docs/protocol-notes.md) has what was seen.
+
 ### Lower levels
 
 - `MevoClient` is the protocol state machine, with no I/O and no clock: feed it frames, poll it,
