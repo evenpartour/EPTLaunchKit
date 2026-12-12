@@ -1,8 +1,7 @@
 // EPT LaunchKit. Parsers for the Mevo+ camera's two side services, as ironsight's docs/CAMERA.md
 // describes them: the GVP JSON protocol on TCP port 1258 (UTF-8 JSON objects, each ended by a
-// NUL) and the MJPEG stream on HTTP port 8080 (multipart/x-mixed-replace). Parsing only: a caller
-// that connects to them should stay read-only and send nothing but a CONFIG_REQUEST and an
-// HTTP GET.
+// NUL) and the MJPEG stream on HTTP port 8080 (multipart/x-mixed-replace). Parsing only. The GVP
+// port's messages, including the per-shot requests FS Golf sends there, are in MevoGVPMessages.swift.
 
 import Foundation
 
@@ -10,8 +9,7 @@ import Foundation
 public struct MevoGVPSplitter: Sendable {
     /// The GVP JSON service's TCP port.
     public static let port: UInt16 = 1258
-    /// The only message the probe sends: asks for the current camera config (answered by CONFIG
-    /// and STATUS).
+    /// Asks for the current camera config (answered by CONFIG and STATUS).
     public static let configRequest: [UInt8] = Array(#"{"type":"CONFIG_REQUEST","version":1}"#.utf8) + [0]
 
     private var buffer: [UInt8] = []
@@ -31,7 +29,7 @@ public struct MevoGVPSplitter: Sendable {
     }
 
     /// A message's "type" ("CONFIG", "STATUS", "LOG", "RESULT", "MT_VIDEO_AVAILABLE"); nil when it
-    /// is not a JSON object with one.
+    /// is not a JSON object with one. ``MevoGVPMessage/decode(_:)`` decodes the whole message.
     public static func type(of message: String) -> String? {
         object(message)?["type"] as? String
     }

@@ -149,6 +149,10 @@ user's explicit request.
   format and messages.
 - `MevoRawFrame` (`MevoConnection(captureFrames: true)`) records every frame as it arrives.
 - `MevoGVPSplitter` and `MevoMJPEGParser` parse the camera's side services (ports 1258 and 8080).
+  `MevoGVPMessage` decodes the camera port's messages: the per-shot TRIGGER, CONFIG and expected
+  tracks FS Golf sends (`MevoGVPTrigger`, `MevoGVPConfig`, `MevoGVPExpectedTrack`, each with the
+  bytes to send), and the camera's STATUS, LOG, RESULT (its ball and club points) and
+  MT_VIDEO_AVAILABLE.
 
 ## Privacy
 
