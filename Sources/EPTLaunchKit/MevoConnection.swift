@@ -42,7 +42,9 @@ public struct MevoConnectionPolicy: Sendable, Equatable {
     public var operationTimeout: Duration = MevoClient.defaultOperationTimeout
     /// Time limit of a camera configuration (`MevoClient.cameraTimeout`).
     public var cameraTimeout: Duration = MevoClient.cameraSetupTimeout
-    /// How long the camera runs in standard mode before a Fusion configuration is sent.
+    /// How long the camera runs in standard mode before a Fusion configuration is sent. Zero sends
+    /// it as soon as the standard one finishes, closer to FS Golf, which sends Raw Fusion directly
+    /// or a fraction of a second after a standard configuration (docs/protocol-notes.md).
     public var cameraWarmup: Duration = MevoCameraMode.warmup
     /// How often timers run between frames.
     public var tick: Duration = .milliseconds(100)
@@ -357,9 +359,7 @@ public actor MevoConnection {
         }
         pump()
         _ = try await wait(for: { $0 == .configured })
-        _ = try await wait(for: {
-            if case .cameraConfigured = $0 { true } else if case .cameraSetupUnfinished = $0 { true } else { false }
-        })
+        _ = try await wait(for: Self.isCameraSetup)
     }
 
     /// Writes the club class alone (``MevoClient/configureClubClass(_:)``), as FS Golf does when the
@@ -376,6 +376,40 @@ public actor MevoConnection {
         client.configureClubClass(clubClass)
         pump()
         _ = try await wait(for: { $0 == .configured })
+    }
+
+    /// Sends camera state `state` to the Pi (0x81 `[01 NN]`, ``MevoClient/sendCameraState(_:)``),
+    /// between shots, and returns without waiting for it. The Pi's ack (0x95), or its refusal
+    /// (0x94), and its own camera state arrive on `unattached`. What the states mean isn't known
+    /// (``MevoCameraState``).
+    public func sendCameraState(_ state: MevoCameraState) async throws {
+        guard connection != nil, ended == nil else { throw MevoConnectionError.notConnected }
+        client.sendCameraState(state)
+        pump()
+    }
+
+    /// Restarts the camera as FS Golf's cold start did when it brought back a camera that had stopped
+    /// tracking shots (``MevoClient/restartCamera(_:)``): after any shot in progress, a disarm; camera
+    /// state 0 three times, a second apart; the session's camera configuration (the Fusion preset, or
+    /// the standard one before the warm-up is over); camera state 3; then the arm again (`events`
+    /// reports `armed` after this returns, and the device may refuse the arm for a few seconds first).
+    /// Returns how the camera's part ended, also reported on `events` as `cameraSetup`; a refused or
+    /// unanswered step is a warning, and the arm still follows.
+    ///
+    /// This replays one observed recovery (docs/protocol-notes.md, "Why the camera matters for club
+    /// data"). It isn't proven to bring a camera back, and what the camera states mean isn't known.
+    @discardableResult
+    public func restartCamera() async throws -> MevoCameraSetup {
+        guard connection != nil, ended == nil else { throw MevoConnectionError.notConnected }
+        let config = client.pendingCameraDue == nil ? (settings?.camera.preset ?? .warmup) : .warmup
+        // A camera event no step waited for (a Fusion preset after the warm-up) is not this one's.
+        unclaimed.removeAll(where: Self.isCameraSetup)
+        client.restartCamera(config)
+        emit(.log("restarting the camera"))
+        pump()
+        let event = try await wait(for: Self.isCameraSetup)
+        guard let setup = cameraSetup(for: event) else { throw MevoConnectionError.notConnected }
+        return setup
     }
 
     /// Arms the device. After a full configuration the Mevo+ may refuse for up to ~30 s; the arm
@@ -623,13 +657,13 @@ public actor MevoConnection {
     private func handle(_ event: MevoClientEvent) {
         switch event {
         case .configured: emit(.configured)
-        case .cameraConfigured(let fusion):
-            emit(.cameraSetup(MevoCameraSetup(preset: cameraPreset(fusion: fusion), finished: true)))
-        case .cameraSetupUnfinished(let step, let fusion, let refused):
-            let setup = MevoCameraSetup(
-                preset: cameraPreset(fusion: fusion), finished: false, step: step, refused: refused)
-            emit(.cameraSetup(setup))
-            emit(.log("\(setup.description), continuing"))
+        case .cameraConfigured:
+            if let setup = cameraSetup(for: event) { emit(.cameraSetup(setup)) }
+        case .cameraSetupUnfinished:
+            if let setup = cameraSetup(for: event) {
+                emit(.cameraSetup(setup))
+                emit(.log("\(setup.description), continuing"))
+            }
         case .armed:
             if let host { armMemory.setArmedByUs(true, host: host) }
             emit(.armed)
@@ -647,6 +681,26 @@ public actor MevoConnection {
             // Kept for a step that starts waiting after the event came.
             unclaimed.append(event)
             if unclaimed.count > 64 { unclaimed.removeFirst() }
+        }
+    }
+
+    /// The event ends a camera configuration, finished or not.
+    private static func isCameraSetup(_ event: MevoClientEvent) -> Bool {
+        switch event {
+        case .cameraConfigured, .cameraSetupUnfinished: true
+        default: false
+        }
+    }
+
+    /// How a camera configuration ended, from its event; nil for any other event.
+    private func cameraSetup(for event: MevoClientEvent) -> MevoCameraSetup? {
+        switch event {
+        case .cameraConfigured(let fusion):
+            MevoCameraSetup(preset: cameraPreset(fusion: fusion), finished: true)
+        case .cameraSetupUnfinished(let step, let fusion, let refused):
+            MevoCameraSetup(preset: cameraPreset(fusion: fusion), finished: false, step: step, refused: refused)
+        default:
+            nil
         }
     }
 

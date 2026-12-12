@@ -87,10 +87,10 @@ public enum MevoClientError: Error, Equatable, Sendable {
 /// The Mevo+ protocol client: a synchronous state machine with no I/O and no clock.
 ///
 /// Queue operations (`handshake()`, `configure(_:)`, `configureCamera(_:then:after:)`, `arm()`,
-/// `disarm()`), feed it received frames with `receive(wire:at:)`, call `poll(at:)` until it returns
-/// nil, and send the frames it leaves in `outbox`. Operations run one at a time, in order. Once
-/// armed it sends keepalives and reports shots by itself. `MevoConnection` drives it over TCP;
-/// tests drive it in virtual time.
+/// `disarm()`, `restartCamera(_:)`), feed it received frames with `receive(wire:at:)`, call
+/// `poll(at:)` until it returns nil, and send the frames it leaves in `outbox`. Operations run one
+/// at a time, in order. Once armed it sends keepalives and reports shots by itself.
+/// `MevoConnection` drives it over TCP; tests drive it in virtual time.
 public struct MevoClient: Sendable {
     // Timeouts, as ironsight sets them.
     /// How long an operation may take before the session ends (`MevoClientError.timeout`).
@@ -111,13 +111,16 @@ public struct MevoClient: Sendable {
         case arm
         case disarm
         case keepalive
+        case cameraState(UInt8)
+        case restartCamera(MevoCamConfig)
 
         /// Waits for a shot in progress (from its trigger to its re-arm) to finish before it starts.
-        /// Started between the trigger and PROCESSED, the club class write would take PROCESSED for
-        /// itself, and the shot would never finish.
+        /// Started between the trigger and PROCESSED, the club class write or a camera operation
+        /// would take PROCESSED for itself, and the shot would never finish.
         var waitsForShot: Bool {
             switch self {
             case .configureAvr(let settings): settings.rearms
+            case .cameraState, .restartCamera: true
             default: false
             }
         }
@@ -142,6 +145,8 @@ public struct MevoClient: Sendable {
         case arm(MevoArmSequencer)
         case shot(MevoShotSequencer)
         case keepalive(MevoKeepaliveSequencer)
+        case cameraState(MevoCameraStateSequencer)
+        case restartCamera(MevoCameraRestartSequencer)
     }
 
     private var inbox: [(wire: [UInt8], received: Duration)] = []
@@ -246,6 +251,25 @@ public struct MevoClient: Sendable {
         queue.append(.configureCamera(config, followUp: followUp.map { CameraFollowUp(config: $0, after: after) }))
     }
 
+    /// Camera state `state` to the Pi (0x81 `[01 NN]`), as FS Golf sends state 0 around its
+    /// configurations and arms. What the states mean isn't known (``MevoCameraState``). Sent between
+    /// shots and other operations, armed or not; the Pi's ack (0x95) or refusal (0x94) and its own
+    /// camera state come back as ordinary messages, and an unanswered one is given up after 2 s. It
+    /// reports no event.
+    public mutating func sendCameraState(_ state: MevoCameraState) { queue.append(.cameraState(state.rawValue)) }
+
+    /// Restarts the camera as FS Golf's cold start did when it brought back a camera that had stopped
+    /// tracking shots: camera state 0 three times, a second apart, each acked; `config` (0x82) with its
+    /// readback (0x83); camera state 3. An armed device is disarmed first and armed again after; a
+    /// shot in progress finishes first. Reports `cameraConfigured(fusion:)`, or
+    /// `cameraSetupUnfinished` when the Pi refuses a step or leaves one unanswered (a warning: the
+    /// re-arm still runs). Then `.armed` after a re-arm.
+    ///
+    /// This replays one observed recovery (docs/protocol-notes.md, "Why the camera matters for club
+    /// data"); it isn't proven to bring a camera back, and what the camera states mean isn't known.
+    /// A camera configuration still waiting (the Fusion preset after the warm-up) still follows.
+    public mutating func restartCamera(_ config: MevoCamConfig) { queue.append(.restartCamera(config)) }
+
     /// When a waiting camera configuration (the Fusion preset) is due; nil when none waits.
     public var pendingCameraDue: Duration? { pendingCamera?.at }
 
@@ -272,7 +296,10 @@ public struct MevoClient: Sendable {
         // 1. Operation deadline.
         if let deadline = opDeadline, now >= deadline {
             switch active {
-            case .configureCamera: return giveUpCamera()
+            case .configureCamera, .restartCamera: return giveUpCamera()
+            case .cameraState:
+                active = nil
+                opDeadline = nil
             case .keepalive:
                 active = nil
                 opDeadline = nil
@@ -322,6 +349,12 @@ public struct MevoClient: Sendable {
             active = .arm(seq)
         }
 
+        // 3a'. A camera restart's next camera state 0, when due.
+        if case .restartCamera(var seq) = active {
+            send(seq.checkTimers(now))
+            active = .restartCamera(seq)
+        }
+
         // 3b. Shot drain timeout.
         if case .shot(var seq) = active {
             send(seq.checkTimers(now))
@@ -365,8 +398,9 @@ public struct MevoClient: Sendable {
         default: break
         }
 
-        // 7. Feed the active operation. A keepalive takes status replies only, so shot frames that
-        //    arrive while one is in flight still reach shot detection.
+        // 7. Feed the active operation. A keepalive takes status replies only, and a camera state
+        //    the Pi's answer to it, so shot frames that arrive while one is in flight still reach
+        //    shot detection.
         if let current = active {
             var dominated = false
             if case .keepalive = current {
@@ -375,6 +409,7 @@ public struct MevoClient: Sendable {
                 default: dominated = true
                 }
             }
+            if case .cameraState = current { dominated = !MevoCameraStateSequencer.takes(env) }
             if !dominated {
                 return try feedActive(env, now)
             }
@@ -435,6 +470,9 @@ public struct MevoClient: Sendable {
         switch op {
         case .keepalive: opDeadline = now + Self.keepaliveTimeout
         case .configureCamera: opDeadline = now + cameraTimeout
+        case .cameraState: opDeadline = now + MevoSeq.timeout
+        case .restartCamera:
+            opDeadline = now + cameraTimeout + MevoSeq.cameraRestartInterval * (MevoCameraRestartSequencer.stops - 1)
         default: opDeadline = now + operationTimeout
         }
         switch op {
@@ -472,6 +510,20 @@ public struct MevoClient: Sendable {
             let (seq, actions) = MevoKeepaliveSequencer.start()
             send(actions)
             active = .keepalive(seq)
+        case .cameraState(let state):
+            let (seq, actions) = MevoCameraStateSequencer.start(state)
+            send(actions)
+            active = .cameraState(seq)
+        case .restartCamera(let config):
+            if isArmed {
+                queue.insert(op, at: 0)
+                queue.insert(.arm, at: 1)
+                startDisarm()
+            } else {
+                let (seq, actions) = MevoCameraRestartSequencer.start(config, at: now)
+                send(actions)
+                active = .restartCamera(seq)
+            }
         }
     }
 
@@ -482,10 +534,18 @@ public struct MevoClient: Sendable {
     }
 
     private mutating func giveUpCamera() -> MevoClientEvent? {
-        guard case .configureCamera(let seq) = active else { return nil }
+        let event: MevoClientEvent
+        switch active {
+        case .configureCamera(let seq):
+            event = .cameraSetupUnfinished(step: seq.stepName, fusion: seq.fusion, refused: seq.refusal != nil)
+        case .restartCamera(let seq):
+            event = .cameraSetupUnfinished(step: seq.stepName, fusion: seq.fusion, refused: seq.refusal != nil)
+        default:
+            return nil
+        }
         active = nil
         opDeadline = nil
-        return .cameraSetupUnfinished(step: seq.stepName, fusion: seq.fusion, refused: seq.refusal != nil)
+        return event
     }
 
     private mutating func feedActive(_ env: MevoEnvelope, _ now: Duration) throws(MevoClientError) -> MevoClientEvent? {
@@ -536,6 +596,15 @@ public struct MevoClient: Sendable {
             send(seq.feed(env, now))
             active = .keepalive(seq)
             return seq.isComplete ? finishOp(now) : nil
+        case .cameraState(var seq):
+            send(seq.feed(env, now))
+            active = .cameraState(seq)
+            return seq.isComplete ? finishOp(now) : nil
+        case .restartCamera(var seq):
+            send(seq.feed(env, now))
+            active = .restartCamera(seq)
+            if seq.isComplete { return finishOp(now) }
+            return seq.isRefused ? giveUpCamera() : nil
         }
     }
 
@@ -583,6 +652,10 @@ public struct MevoClient: Sendable {
             return .configured
         case .configureCamera(let seq):
             return .cameraConfigured(fusion: seq.fusion)
+        case .restartCamera(let seq):
+            return .cameraConfigured(fusion: seq.fusion)
+        case .cameraState:
+            return nil
         case .arm:
             isArmed = true
             keepaliveEnabled = true

@@ -52,7 +52,8 @@ chipping for most of the session).
   (`MevoCamConfig.rawFusion`) byte for byte: 640×480 at 180 fps, raw camera mode 7, Fusion on. A
   test pins it. The Pi's readback (0x83) sometimes reports exposure 0 where −5 was sent.
 - **No 15 s warm-up:** FS Golf sends Raw Fusion directly, or a 1024×768 configuration and Raw
-  Fusion a fraction of a second after it; it never waited ironsight's 15 s. It also sends the
+  Fusion a fraction of a second after it; it never waited ironsight's 15 s
+  (`MevoConnectionPolicy.cameraWarmup` set to zero comes close). It also sends the
   1024×768 one for the camera view on its setup screen, and Raw Fusion again after it. That
   configuration is not `MevoCamConfig.warmup`: JPEG quality 20, 20 fps, streaming at 20 fps, a ring
   buffer of 3000 ms before the trigger and 1000 ms after, a raw shutter speed of 0 and every other
@@ -61,11 +62,12 @@ chipping for most of the session).
   this library sends `[01 01]`, then PI param 0x02 = 0, three times, where this library sends 10.
 - **Camera state polls:** around each configuration and arm FS Golf sends 0x81 `[01 00]`, often
   several in a row. The Pi acks each and answers with a 0x81 of its own, `[01 01]` or `[01 00]`.
-  What the states mean is not known.
+  What the states mean is not known. `MevoConnection.sendCameraState(_:)` sends one.
 - **The camera's port 1258:** FS Golf opens it right after the handshake, sends `CONFIG_REQUEST` and
   a `CONFIG`, and talks to it on every shot.
 
-This library still sends ironsight's sequence. These notes are for anyone matching FS Golf more
+This library still sends ironsight's sequence; it sends camera states 0 and 3 only when asked
+(`sendCameraState(_:)`, `restartCamera()`). These notes are for anyone matching FS Golf more
 closely; none of these differences has been tried from this library on a device yet.
 
 ## Why the camera matters for club data
@@ -86,9 +88,21 @@ camera:
 - **Getting it back looked like a camera restart.** Through that outage the camera's memory (the
   used/total MB in its `LOG` lines) stayed at 357–360 MB between shots, against 290–320 MB while
   tracking, and FS Golf reconnecting three times didn't change it. When FS Golf started cold, it
-  sent camera state 0 (0x81) three times, then the Raw Fusion configuration (0x82) and camera state
+  sent camera state 0 (0x81) repeatedly, then the Raw Fusion configuration (0x82) and camera state
   3; memory fell from 376 to 274 MB within half a second and the next shot was tracked. One recovery,
   so a lead rather than a rule; a memory floor that stays high may also warn before tracking fails.
+
+  In detail, counting from its first camera state 0: FS Golf sent it eight times in 0.2 s while the
+  device was armed, disarmed the device, and sent it again 0.4, 0.9 and 1.9 s in, with one camera
+  state 3 and PI param 0x02 = 0 between. The device refused the arm four times and took it 4.7 s in.
+  Armed, FS Golf sent the Raw Fusion configuration with its readback, then camera state 3 twice; the
+  Pi answered both with camera state 0, where it otherwise answered 1. Over the next 3 s FS Golf
+  repeated the configuration, camera state 3 and param 0x02 = 0 several times. The memory fell in
+  the half second after the first Raw Fusion configuration.
+
+  `MevoConnection.restartCamera()` replays a simpler form of it: disarmed throughout, camera state 0
+  three times a second apart, the session's camera configuration with its readback, camera state 3,
+  then the arm. It has not been tried on a device, nor on a camera that had stopped tracking.
 
 So the device's 0xED numbers alone are not what FS Golf shows on tracked shots, and nothing in the
 radar's messages was seen to say whether a shot was tracked: port 1258 does. Anyone who may later want to

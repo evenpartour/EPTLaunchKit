@@ -183,6 +183,26 @@ public enum MevoCameraMode: String, Codable, CaseIterable, Sendable {
     }
 }
 
+/// A camera state the app sends the Pi: 0x81 `[01 NN]`. The Pi acks it (0x95) and answers with a
+/// camera state of its own, `[01 01]` or `[01 00]` on a Mevo+ (AVR 0.39). What each state means
+/// isn't known; the names say only who was seen sending it, and when (docs/protocol-notes.md).
+public struct MevoCameraState: RawRepresentable, Hashable, Sendable {
+    /// The state byte.
+    public var rawValue: UInt8
+
+    public init(rawValue: UInt8) {
+        self.rawValue = rawValue
+    }
+
+    /// 0: FS Golf sends it around each configuration and arm, often several in a row, and three
+    /// times in the cold start that brought a stuck camera back (``MevoClient/restartCamera(_:)``).
+    public static let zero = MevoCameraState(rawValue: 0)
+    /// 1: what ironsight and this library send after the camera configuration's readback.
+    public static let one = MevoCameraState(rawValue: 1)
+    /// 3: what FS Golf sends after the camera configuration's readback instead of 1.
+    public static let three = MevoCameraState(rawValue: 3)
+}
+
 // MARK: - Commands
 
 /// A parameter value (0xBF), a read reply or a write.

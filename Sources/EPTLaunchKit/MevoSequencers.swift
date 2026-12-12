@@ -13,7 +13,8 @@ import Foundation
 typealias MevoAction = (command: MevoCommand, to: MevoBus)
 
 enum MevoSeq {
-    /// How long the DSP query (0xC8) and the AVR's optional calibration steps may go unanswered.
+    /// How long the DSP query (0xC8), the AVR's optional calibration steps and a camera state sent on
+    /// its own (0x81) may go unanswered.
     static let timeout: Duration = .seconds(2)
     /// How long before a status poll the AVR refused (0x94, a starting AVR) is sent again.
     static let statusRepollInterval: Duration = .seconds(1)
@@ -23,6 +24,9 @@ enum MevoSeq {
     static let armRetryInterval: Duration = .milliseconds(500)
     /// How long the post-shot drain waits for IDLE after a D4 that arrived during the drain.
     static let drainTimeout: Duration = .seconds(3)
+    /// The time between the camera states 0 of a camera restart, from one sent to the next: FS
+    /// Golf's cold start sent them about a second apart.
+    static let cameraRestartInterval: Duration = .seconds(1)
 
     static func keepalivePolls() -> [MevoAction] {
         [(.statusPoll(pi: false), .dsp), (.statusPoll(pi: false), .avr), (.statusPoll(pi: true), .pi)]
@@ -527,21 +531,31 @@ struct MevoAvrConfigSequencer {
 
 // MARK: - Phase 5: camera
 
-/// Camera config → ack → readback (0x83) → camera start (0x81) → ack → PI param 0x02 = 10 → ack.
-/// A 0x94 refusing the step's command stops it there; a step with no reply waits for the caller's
-/// camera timeout. Either way it is a warning: the session goes on.
+/// Camera config → ack → readback (0x83) → camera start (0x81 `[01 01]`) → ack → PI param 0x02 = 10
+/// → ack. A 0x94 refusing the step's command stops it there; a step with no reply waits for the
+/// caller's camera timeout. Either way it is a warning: the session goes on. The camera restart
+/// starts it with camera state 3 and no PI param, as FS Golf's cold start sent them.
 struct MevoCameraConfigSequencer {
     enum Step { case waitConfigAck, waitReadback, waitStartAck, waitParamAck, done }
 
     private(set) var step = Step.waitConfigAck
     private var sentType: UInt8
     let config: MevoCamConfig
+    /// The camera state sent after the readback.
+    private var cameraState: UInt8 = 0x01
+    /// PI param 0x02's value, written after the camera state; nil writes nothing.
+    private var piParam: Int32? = 10
     var fusion: Bool { config.isFusion }
     private(set) var isRefused = false
     private(set) var refusal: MevoEnvelope?
 
-    static func start(_ config: MevoCamConfig) -> (MevoCameraConfigSequencer, [MevoAction]) {
-        (MevoCameraConfigSequencer(sentType: MevoType.camConfig & 0x7F, config: config), [(.camConfig(config), .pi)])
+    static func start(
+        _ config: MevoCamConfig, cameraState: UInt8 = 0x01, piParam: Int32? = 10
+    ) -> (MevoCameraConfigSequencer, [MevoAction]) {
+        var seq = MevoCameraConfigSequencer(sentType: MevoType.camConfig & 0x7F, config: config)
+        seq.cameraState = cameraState
+        seq.piParam = piParam
+        return (seq, [(.camConfig(config), .pi)])
     }
 
     var isComplete: Bool { if case .done = step { true } else { false } }
@@ -550,7 +564,7 @@ struct MevoCameraConfigSequencer {
         switch step {
         case .waitConfigAck: "camera config ack"
         case .waitReadback: "camera config readback"
-        case .waitStartAck: "camera start ack"
+        case .waitStartAck: cameraState == 0x01 ? "camera start ack" : "camera state \(cameraState) ack"
         case .waitParamAck: "camera parameter ack"
         case .done: "done"
         }
@@ -573,14 +587,118 @@ struct MevoCameraConfigSequencer {
         if isRefused || MevoSeq.shouldSkipWithModeAck(env, expecting: .pi) { return [] }
         switch (step, env.message) {
         case (.waitConfigAck, .configAck): return send(.waitReadback, .camConfigRequest)
-        case (.waitReadback, .camConfig): return send(.waitStartAck, .camState(0x01))
-        case (.waitStartAck, .configAck): return send(.waitParamAck, .paramValue(id: 0x02, .int24(10)))
+        case (.waitReadback, .camConfig): return send(.waitStartAck, .camState(cameraState))
+        case (.waitStartAck, .configAck):
+            guard let piParam else {
+                step = .done
+                return []
+            }
+            return send(.waitParamAck, .paramValue(id: 0x02, .int24(piParam)))
         case (.waitParamAck, .configAck):
             step = .done
             return []
         default:
             return []
         }
+    }
+}
+
+/// One camera state (0x81 `[01 NN]`) to the PI, complete on its ack. It takes only the PI's ack or
+/// refusal of 0x81, so a shot that starts meanwhile still reaches shot detection, and it reports
+/// nothing: a refusal or no answer just ends it (the reply is on the received messages).
+struct MevoCameraStateSequencer {
+    private(set) var isComplete = false
+
+    static func start(_ state: UInt8) -> (MevoCameraStateSequencer, [MevoAction]) {
+        (MevoCameraStateSequencer(), [(.camState(state), .pi)])
+    }
+
+    /// The envelope is the PI's ack or refusal of a camera state: the only replies this takes.
+    static func takes(_ env: MevoEnvelope) -> Bool {
+        guard env.source == .pi else { return false }
+        switch env.message {
+        case .configAck(let ack), .configNack(let ack): return ack.command == MevoType.camState & 0x7F
+        default: return false
+        }
+    }
+
+    mutating func feed(_ env: MevoEnvelope, _ now: Duration) -> [MevoAction] {
+        if Self.takes(env) { isComplete = true }
+        return []
+    }
+}
+
+/// FS Golf's cold start of the camera, as it was seen to bring back a camera that had stopped
+/// tracking: camera state 0 (0x81 `[01 00]`) three times, `MevoSeq.cameraRestartInterval` apart and
+/// each acked, then the camera configuration as `MevoCameraConfigSequencer` sends it with camera
+/// state 3 after the readback and no PI param. A 0x94 refusing a step stops it there; a step with no
+/// reply waits for the caller's deadline.
+struct MevoCameraRestartSequencer {
+    enum Step: Equatable {
+        /// Camera state 0 number `n` (from 0) sent, waiting for its ack.
+        case waitStopAck(Int)
+        /// Waiting to send camera state 0 number `n`.
+        case waitStop(Int)
+        case configure
+    }
+
+    static let stops = 3
+
+    private(set) var step = Step.waitStopAck(0)
+    let config: MevoCamConfig
+    private var lastStop: Duration
+    private var camera: MevoCameraConfigSequencer?
+    private var stopRefusal: MevoEnvelope?
+
+    static func start(_ config: MevoCamConfig, at now: Duration) -> (MevoCameraRestartSequencer, [MevoAction]) {
+        (MevoCameraRestartSequencer(config: config, lastStop: now), [(.camState(0x00), .pi)])
+    }
+
+    var fusion: Bool { config.isFusion }
+    var isComplete: Bool { camera?.isComplete ?? false }
+    var isRefused: Bool { stopRefusal != nil || camera?.isRefused == true }
+    var refusal: MevoEnvelope? { stopRefusal ?? camera?.refusal }
+
+    var stepName: String {
+        switch step {
+        case .waitStopAck(let n): "camera state 0 ack (\(n + 1) of \(Self.stops))"
+        case .waitStop(let n): "camera state 0 (\(n + 1) of \(Self.stops))"
+        case .configure: camera?.stepName ?? "camera config ack"
+        }
+    }
+
+    mutating func checkTimers(_ now: Duration) -> [MevoAction] {
+        guard case .waitStop(let n) = step, now >= lastStop + MevoSeq.cameraRestartInterval else { return [] }
+        return stop(n, now)
+    }
+
+    private mutating func stop(_ n: Int, _ now: Duration) -> [MevoAction] {
+        step = .waitStopAck(n)
+        lastStop = now
+        return [(.camState(0x00), .pi)]
+    }
+
+    mutating func feed(_ env: MevoEnvelope, _ now: Duration) -> [MevoAction] {
+        if isRefused { return [] }
+        if case .configure = step {
+            guard var seq = camera else { return [] }
+            let actions = seq.feed(env, now)
+            camera = seq
+            return actions
+        }
+        guard case .waitStopAck(let n) = step, MevoCameraStateSequencer.takes(env) else { return [] }
+        if case .configNack = env.message {
+            stopRefusal = env
+            return []
+        }
+        if n + 1 < Self.stops {
+            step = .waitStop(n + 1)
+            return checkTimers(now)
+        }
+        step = .configure
+        let (seq, actions) = MevoCameraConfigSequencer.start(config, cameraState: 0x03, piParam: nil)
+        camera = seq
+        return actions
     }
 }
 

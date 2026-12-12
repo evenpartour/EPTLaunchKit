@@ -29,7 +29,15 @@
   reported tracked when its RESULT comes, or not when the camera logs "Too few RAW files found"
   (`MevoGVPLog.isTooFewRawFiles`) or no RESULT comes within 6 s; `isTracking` says how the latest
   shot went. One Mevo+ in Raw Fusion stopped tracking for about an hour this way. Detection only:
-  bringing the camera back is left to the caller.
+  the monitor only tells; `restartCamera` (below) is an unproven way to bring the camera back.
+- `MevoCameraState` and `sendCameraState(_:)` on `MevoClient` and `MevoConnection`: camera state N
+  to the Pi (0x81 `[01 NN]`), such as the 0 FS Golf sends around its configurations and arms and the
+  3 it sends after its camera configuration. What the states mean isn't known.
+- `restartCamera` on `MevoClient` and `MevoConnection`: a camera restart after FS Golf's cold start,
+  which once brought back a camera that had stopped tracking shots. After any shot in progress it
+  disarms, sends camera state 0 three times a second apart, the camera configuration and camera
+  state 3, then arms again. A refused or unanswered step is a warning, as for a camera configuration.
+  From one observed recovery: not proven to work, and not yet tried on a device.
 
 ## 0.4.0 (2026-12-08)
 

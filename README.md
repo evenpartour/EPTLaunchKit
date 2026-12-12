@@ -133,6 +133,14 @@ training club, 0 for a driver or wood, 1 for an iron or hybrid, 2 for a wedge. S
 writes the param alone and arms again. What the device does with it isn't documented. Left nil,
 nothing is sent, as ironsight does.
 
+### A camera that stops tracking
+
+A Mevo+'s camera can stop tracking shots mid-session while the radar goes on reporting them.
+`connection.restartCamera()` restarts it the way FS Golf's cold start did when that brought one back:
+it disarms, sends camera states 0 and 3 around the camera configuration, and arms again. It comes
+from one observed recovery and isn't proven; [docs/protocol-notes.md](docs/protocol-notes.md) has
+what was seen.
+
 ### Another app is using the device
 
 A Mevo+ that is already armed when you connect is normally in use by another app (such as FS
