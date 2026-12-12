@@ -14,6 +14,11 @@
   each with the bytes to send. From the camera: `MevoGVPStatus`, `MevoGVPLog`, `MevoGVPResult` (the
   ball and club points it found) and `MevoGVPVideoAvailable`. These are ordinary shot requests, the
   same FS Golf makes; nothing on this port touches identity or licensing.
+- `MevoCameraTrackingMonitor`: tells when the Mevo+ camera stops tracking shots. Each TRIGGER is
+  reported tracked when its RESULT comes, or not when the camera logs "Too few RAW files found"
+  (`MevoGVPLog.isTooFewRawFiles`) or no RESULT comes within 6 s; `isTracking` says how the latest
+  shot went. One Mevo+ in Raw Fusion stopped tracking for about an hour this way while FS Golf gave
+  no sign of it. Detection only: bringing the camera back is left to the caller.
 
 ## 0.4.0 (2026-12-08)
 

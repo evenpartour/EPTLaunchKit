@@ -140,6 +140,14 @@ Golf). `connect` leaves it alone and throws `MevoConnectionError.inUseByAnotherA
 app armed it last and lost it (remembered by `MevoArmMemory`), or you pass `takeOver: true` for a
 user's explicit request.
 
+### Is the camera tracking?
+
+With Raw Fusion and the camera port's per-shot requests (`MevoGVPTrigger`, the expected tracks),
+the camera answers each shot with a RESULT about 2 s later. It can stop without a word: one Mevo+
+logged "Too few RAW files found" on every shot for about an hour and sent no RESULT, while the
+radar's results came as usual. `MevoCameraTrackingMonitor` watches for that: tell it each TRIGGER
+sent and each camera message received, poll it, and it reports every shot as tracked or not.
+
 ### Lower levels
 
 - `MevoClient` is the protocol state machine, with no I/O and no clock: feed it frames, poll it,
