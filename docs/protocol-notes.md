@@ -83,6 +83,12 @@ camera:
   showed the device's own numbers, to within rounding.
 - **Tracking can stop mid-session** with no setting change: a run of shots
   got no `RESULT` while the radar kept reporting.
+- **Getting it back looked like a camera restart.** Through that outage the camera's memory (the
+  used/total MB in its `LOG` lines) stayed at 357–360 MB between shots, against 290–320 MB while
+  tracking, and FS Golf reconnecting three times didn't change it. When FS Golf started cold, it
+  sent camera state 0 (0x81) three times, then the Raw Fusion configuration (0x82) and camera state
+  3; memory fell from 376 to 274 MB within half a second and the next shot was tracked. One recovery,
+  so a lead rather than a rule; a memory floor that stays high may also warn before tracking fails.
 
 So the device's 0xED numbers alone are not what FS Golf shows on tracked shots, and nothing in the
 radar's messages was seen to say whether a shot was tracked: port 1258 does. Anyone who may later want to
