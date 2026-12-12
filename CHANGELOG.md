@@ -8,6 +8,10 @@
 - `MevoClient.configureClubClass(_:)` and `MevoConnection.configureClubClass(_:)`: a club change as
   FS Golf makes it: disarm, the param alone (gate, write, commit, no mode or radar cal), then arm
   again. `run` keeps the club class across reconnects.
+- Documented: `MevoClubResult.swingPlaneHorizontal` and `swingPlaneVertical` are what FS Golf calls
+  Swing H and Swing V, and FS Golf shows them as they are for a swing with no ball (with a ball and
+  Raw Fusion camera tracking it shows its own). On a Mevo+ the club path is Swing H + attack angle ÷
+  tan(Swing V), within 0.03° on 95% of 484 club results; a test pins the layout and the relation.
 
 ## 0.4.0 (2026-12-08)
 
