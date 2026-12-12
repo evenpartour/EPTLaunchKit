@@ -13,6 +13,10 @@
   and in what order, its radar calibration, and how its camera setup differs from ironsight's. Its
   Raw Fusion configuration is `MevoCamConfig.rawFusion` byte for byte, which a test now pins. The
   library's own sequence is unchanged.
+- Documented: `MevoClubResult.swingPlaneHorizontal` and `swingPlaneVertical` are what FS Golf calls
+  Swing H and Swing V, and FS Golf shows them as they are for a swing with no ball (with a ball and
+  Raw Fusion camera tracking it shows its own). On a Mevo+ the club path is Swing H + attack angle ÷
+  tan(Swing V), within 0.03° on 95% of 484 club results; a test pins the layout and the relation.
 
 ## 0.4.0 (2026-12-08)
 

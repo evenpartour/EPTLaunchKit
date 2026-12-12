@@ -52,9 +52,10 @@ public struct MevoShotNumbers: Equatable, Sendable, Codable {
     /// Spin loft, degrees: the 3D angle between the club's travel and the face
     /// (``spinLoft(attackAngle:clubPath:dynamicLoft:faceAngle:)``).
     public var spinLoft: Double?
-    /// The swing plane's direction, degrees, positive right.
+    /// The swing plane's direction, degrees, positive right: FS Golf's "Swing H" for a swing with
+    /// no ball (``MevoClubResult/swingPlaneHorizontal``).
     public var swingPlaneHorizontal: Double?
-    /// The swing plane's tilt from the ground, degrees.
+    /// The swing plane's tilt from the ground, degrees: FS Golf's "Swing V" for a swing with no ball.
     public var swingPlaneVertical: Double?
     /// Only the early estimate (0xE8) was there, no usable full result (0xD4): the ball numbers are
     /// the device's first guess, and there is no spin, curve or descent.
