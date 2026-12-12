@@ -149,6 +149,8 @@ user's explicit request.
   format and messages.
 - `MevoRawFrame` (`MevoConnection(captureFrames: true)`) records every frame as it arrives.
 - `MevoGVPSplitter` and `MevoMJPEGParser` parse the camera's side services (ports 1258 and 8080).
+- [docs/protocol-notes.md](docs/protocol-notes.md) records what has been observed beyond what the
+  library models, such as how FS Golf sets up a Mevo+ for Raw Fusion.
 
 ## Privacy
 
