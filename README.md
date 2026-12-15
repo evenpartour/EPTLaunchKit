@@ -53,6 +53,25 @@ Reports from other hardware and firmware are welcome: open a
 A device moves to "Tested" only with a cleaned capture added as a test (see
 [CONTRIBUTING.md](CONTRIBUTING.md#device-claims-need-evidence)).
 
+## Detection modes
+
+`MevoSettings(mode:)` takes a detection mode number; `MevoMode` names the known ones and
+`MevoMode.named("club-only")` reads a name or a number. From ironsight's notes and a scan of modes
+0–20 on a Mevo+ (AVR firmware 0.39):
+
+| Mode | `MevoMode` | What it is | Status |
+| --- | --- | --- | --- |
+| 1 | `indoor` | Indoor, short flight | Untested |
+| 3 | `putting` | Putting (max 30 m/s) | Untested |
+| 4 | `shortIndoor4` | Listed by ironsight as "club swing only", but arms like putting (max 30 m/s, no club trigger) | Tested: not useful with no ball |
+| 5 | `chipping` | Short game in FS Golf: chips and pitches, MaxVel 120 m/s | Seen: FS Golf's Short game arms it, and 15 wedge shots of 30–110 yd read normally; not yet armed by EPTLaunchKit |
+| 8 | `fullOutdoor` | Outdoor in FS Golf: the ball flies freely | Untested |
+| 9 | `limitedFlight` | Limited flight in FS Golf: nets and screens | Tested |
+| 12 | `clubOnly` | Club swing only, for speed training with no ball | Tested |
+| 6, 7, 13–20 | — | Arm exactly as 9 | Scanned only |
+
+Modes 8, 11 and 12 arm with the club trigger on; the others with it off.
+
 ## Install
 
 Swift Package Manager:
