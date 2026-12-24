@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Raw Fusion's camera tracks shots.** The Raw Fusion configuration after the warm-up is now sent as a camera restart:
+  the camera is stopped, configured and started. Configured over the running standard camera, as before, it said it was
+  running but tracked nothing ("Failed to open the header" on every shot). It takes about 3 s more.
+- Protocol notes: AVR param 0x07 (38474) turns on the ball's radar points (0xEC); the library still writes it only through
+  `MevoSettings.extraParams`.
+
 ## 0.5.0 (2026-12-12)
 
 - `MevoClubClass` and `MevoSettings.clubClass`: the kind of club in hand, AVR param 0x16 (−1 for

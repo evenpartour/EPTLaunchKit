@@ -243,7 +243,8 @@ public struct MevoClient: Sendable {
     /// With `followUp` (a Fusion preset), that configuration is sent `after` the time this one is
     /// sent (ironsight's 15 s warm-up), at the first moment the client is idle and no shot is in
     /// progress, followed by an arm; it reports `cameraConfigured(fusion:)` or
-    /// `cameraSetupUnfinished` like any camera configuration. It is not retried.
+    /// `cameraSetupUnfinished` like any camera configuration. It is not retried. Raw Fusion is sent as a
+    /// camera restart (``restartCamera(_:)``): set up without one, the camera tracks no shot.
     public mutating func configureCamera(
         _ config: MevoCamConfig = .warmup, then followUp: MevoCamConfig? = nil,
         after: Duration = MevoCameraMode.warmup
@@ -265,8 +266,9 @@ public struct MevoClient: Sendable {
     /// `cameraSetupUnfinished` when the Pi refuses a step or leaves one unanswered (a warning: the
     /// re-arm still runs). Then `.armed` after a re-arm.
     ///
-    /// This replays one observed recovery (docs/protocol-notes.md, "Why the camera matters for club
-    /// data"); it isn't proven to bring a camera back, and what the camera states mean isn't known.
+    /// Raw Fusion needs it once after a standard setup (docs/protocol-notes.md, "The camera"). Whether it
+    /// brings back a camera that stopped tracking rests on one observed recovery, and what the camera
+    /// states mean isn't known.
     /// A camera configuration still waiting (the Fusion preset after the warm-up) still follows.
     public mutating func restartCamera(_ config: MevoCamConfig) { queue.append(.restartCamera(config)) }
 
@@ -314,8 +316,15 @@ public struct MevoClient: Sendable {
         //     configuration (which disarms first) and an arm.
         if active == nil, queue.isEmpty, !shotInProgress, let waiting = pendingCamera, now >= waiting.at {
             pendingCamera = nil
-            queue.append(.configureCamera(waiting.config, followUp: nil))
-            queue.append(.arm)
+            if waiting.config.rawCameraMode == 7 {
+                // Raw Fusion over the running standard camera: stopped, configured and started. Only configured, the camera
+                // says it runs, but its raw pictures can't be read and it tracks no shot. It arms an armed device itself.
+                queue.append(.restartCamera(waiting.config))
+                if !isArmed { queue.append(.arm) }
+            } else {
+                queue.append(.configureCamera(waiting.config, followUp: nil))
+                queue.append(.arm)
+            }
         }
 
         // 2. Start the next queued operation when idle (unless it waits for a shot to end).

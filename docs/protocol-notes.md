@@ -27,7 +27,7 @@ A mode change writes a shorter list: some of the params, the radar cal and the m
 | --- | --- | --- | --- |
 | 0x01 | INT24 | 0 | not written |
 | 0x06 | INT24 | 0 | `ballType`, 0 (standard ball) |
-| 0x07 | INT24 | a five-digit number, two values 2 apart in one configuration; meaning unknown | not written |
+| 0x07 | INT24 | 38472 or 38474, the last one 38474 in every session seen; see below | only through `extraParams` |
 | 0x08 | INT24 | 1 | only through `extraParams` |
 | 0x0F | FLOAT40 | 0.6 | `trackFraction`, 1.0 |
 | 0x16 | INT24 | the club in hand: −1 its 300 g training club, 0 driver and woods, 1 irons and hybrids, 2 wedges | not written |
@@ -36,6 +36,12 @@ A mode change writes a shorter list: some of the params, the radar cal and the m
 | 0x27 | FLOAT40 | 18.0 | not written |
 | 0x28 | FLOAT40 | 1.0 | not written |
 | 0x29 | FLOAT40 | 0.0 | not written |
+
+**0x07 turns on the ball's radar points (0xEC).** On one Mevo+ (AVR 0.39, 2026-12-23) with no FS Golf session
+since it was switched on, 59 shots in a row came without a single 0xEC message; with 0x07 = 38474 written, all of
+the next 33 had them. The device keeps the value until it is switched off, so a session after FS Golf's has them
+without writing it. What else the number does isn't known. The points are needed to tell the camera where to look
+(its expected tracks on port 1258).
 
 Every value but 0x07's and 0x16's was the same in every configuration of the session, in all three
 modes. When the golfer picks another club, FS Golf disarms, writes 0x16 alone (gate, write, commit)
@@ -60,15 +66,20 @@ chipping for most of the session).
   raw-camera field −1.
 - **Camera start:** after the readback FS Golf sends camera state (0x81) `[01 03]`, twice, where
   this library sends `[01 01]`, then PI param 0x02 = 0, three times, where this library sends 10.
+- **Raw Fusion needs a restart.** Configured over the running standard camera, without stopping it first, the camera
+  answers and says it runs, but every shot ends in the camera logs "Failed to open the header" and "Failed to parse
+  header.32k", with no `RESULT`: 0 of 33 shots on 2026-12-23. After `restartCamera()` (camera state 0 three times, the
+  configuration, camera state 3) the camera logs "Setting preview timer to 500ms interval" about 14 s later, its memory
+  use falls by about 40 MB, as with FS Golf, and it tracked the next 3 of 3. It holds until the device is switched off.
+  This library now sends Raw Fusion as a restart.
 - **Camera state polls:** around each configuration and arm FS Golf sends 0x81 `[01 00]`, often
   several in a row. The Pi acks each and answers with a 0x81 of its own, `[01 01]` or `[01 00]`.
   What the states mean is not known. `MevoConnection.sendCameraState(_:)` sends one.
 - **The camera's port 1258:** FS Golf opens it right after the handshake, sends `CONFIG_REQUEST` and
   a `CONFIG`, and talks to it on every shot.
 
-This library still sends ironsight's sequence; it sends camera states 0 and 3 only when asked
-(`sendCameraState(_:)`, `restartCamera()`). These notes are for anyone matching FS Golf more
-closely; none of these differences has been tried from this library on a device yet.
+This library otherwise sends ironsight's sequence; it sends camera states 0 and 3 only in a restart or
+when asked (`sendCameraState(_:)`). These notes are for anyone matching FS Golf more closely.
 
 ## Why the camera matters for club data
 
@@ -102,7 +113,8 @@ camera:
 
   `MevoConnection.restartCamera()` replays a simpler form of it: disarmed throughout, camera state 0
   three times a second apart, the session's camera configuration with its readback, camera state 3,
-  then the arm. It has not been tried on a device, nor on a camera that had stopped tracking.
+  then the arm. It works on a device after a Raw Fusion setup (see "The camera"); it has not been tried on
+  a camera that had stopped tracking.
 
 So the device's 0xED numbers alone are not what FS Golf shows on tracked shots, and nothing in the
 radar's messages was seen to say whether a shot was tracked: port 1258 does. Anyone who may later want to

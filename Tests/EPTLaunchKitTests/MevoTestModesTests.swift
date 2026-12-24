@@ -135,7 +135,7 @@ import Testing
     }
 
     /// The warm-up, then 15 s later (between shots) a disarm, the Fusion preset with its readback,
-    /// camera start and parameter, and a re-arm. Both Fusion presets; a shot open at the due time
+    /// camera start, and a re-arm. Both Fusion presets; a shot open at the due time
     /// holds the configuration until it is done.
     @Test(arguments: [MevoCamConfig.fusion, MevoCamConfig.rawFusion])
     func fusionFollowsTheWarmup(_ preset: MevoCamConfig) throws {
@@ -157,10 +157,14 @@ import Testing
         #expect(bench.client.isArmed && bench.client.pendingCameraDue == nil)
 
         let sent = bench.sent(from: afterShot).filter { !$0.contains(" AA ") }
-        #expect(
-            Array(sent.prefix(6)) == [
-                "AVR B0 0100", presetFrame, "PI 83 020105", "PI 81 0101", "PI BF 0600000200000a", "AVR B0 0101",
-            ])
+        // Raw Fusion as a camera restart: stopped three times over, configured, started. One arm either way.
+        let raw = preset == .rawFusion
+        let expected =
+            ["AVR B0 0100"] + (raw ? Array(repeating: "PI 81 0100", count: 3) : [])
+            + [presetFrame, "PI 83 020105"] + (raw ? ["PI 81 0103"] : ["PI 81 0101", "PI BF 0600000200000a"]) + [
+                "AVR B0 0101"
+            ]
+        #expect(sent == expected)
         #expect(bench.device.camConfig == preset.payload)
         #expect(bench.sent().filter { $0 == presetFrame }.count == 1)
     }
