@@ -167,10 +167,14 @@ logged "Too few RAW files found" on every shot for about an hour and sent no RES
 radar's results came as usual. `MevoCameraTrackingMonitor` watches for that: tell it each TRIGGER
 sent and each camera message received, poll it, and it reports every shot as tracked or not.
 
-To try to bring the camera back, `connection.restartCamera()` restarts it the way FS Golf's cold
-start did when that once brought one back: it disarms, sends camera states 0 and 3 around the
-camera configuration, and arms again. It comes from one observed recovery and isn't proven;
-[docs/protocol-notes.md](docs/protocol-notes.md) has what was seen.
+Raw Fusion needs one camera restart after it is configured: without it, one Mevo+ (AVR 0.39) tracked
+none of 33 shots, and with it the next 3 of 3. The library does this itself when it sends Raw Fusion
+after the warm-up.
+
+To try to bring back a camera that stopped tracking later, call `connection.restartCamera()`. It
+disarms, sends camera states 0 and 3 around the camera configuration, and arms again. That use rests
+on one observed recovery and isn't proven; [docs/protocol-notes.md](docs/protocol-notes.md) has what
+was seen.
 
 ### Lower levels
 
