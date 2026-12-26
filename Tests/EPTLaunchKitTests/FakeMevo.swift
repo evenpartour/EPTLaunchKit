@@ -12,6 +12,8 @@ struct FakeMevo: Sendable {
         case ignore(UInt8)
         /// Refuse a frame of this type with a 0x94.
         case refuse(UInt8)
+        /// Refuse camera state 0 (0x81 `[01 00]`), the stop, with a 0x94; every other camera state is answered.
+        case refuseStop
     }
 
     /// Rewrites the replies to one request (see the transcript scenarios).
@@ -81,6 +83,8 @@ struct FakeMevo: Sendable {
             switch fault {
             case .ignore(let type) where type == f.type: return []
             case .refuse(let type) where type == f.type: return [reply(.pi, 0x94, [0x02, 0x12, f.type & 0x7F])]
+            case .refuseStop where f.type == 0x81 && f.payload == [0x01, 0x00]:
+                return [reply(.pi, 0x94, [0x02, 0x12, f.type & 0x7F])]
             default: break
             }
         }

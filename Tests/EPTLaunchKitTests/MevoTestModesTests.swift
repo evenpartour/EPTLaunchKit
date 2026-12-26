@@ -169,6 +169,25 @@ import Testing
         #expect(bench.sent().filter { $0 == presetFrame }.count == 1)
     }
 
+    /// A camera that refuses to stop still gets Raw Fusion after the warm-up: the restart goes on to the
+    /// configuration and camera start, and the Mevo+ arms in it. An explicit restart still stops there.
+    @Test func rawFusionFollowsTheWarmupPastARefusedStop() throws {
+        var (bench, _) = try Self.armedWithWarmup(then: .rawFusion)
+        bench.device.cameraFault = .refuseStop
+        let due = try #require(bench.client.pendingCameraDue)
+        let before = bench.device.sent.count
+        try bench.run(for: due - bench.t)
+        let event = try bench.until(within: .seconds(10)) {
+            if case .cameraConfigured = $0 { true } else { $0.isCameraUnfinished }
+        }
+        #expect(event == .cameraConfigured(fusion: true))
+        try bench.until(within: .seconds(40)) { $0 == .armed }
+        let sent = bench.sent(from: before).filter { !$0.contains(" AA ") }
+        #expect(sent.filter { $0 == "PI 81 0100" }.count == 1, "one stop, refused, and no more")
+        #expect(bench.device.camConfig == MevoCamConfig.rawFusion.payload && sent.last == "AVR B0 0101")
+        #expect(bench.client.isArmed)
+    }
+
     @Test func presetsMatchIronsight() throws {
         let raw = MevoCamConfig.rawFusion
         #expect(raw.payload.count == 52 && MevoCamConfig.fusion.payload.count == 52)

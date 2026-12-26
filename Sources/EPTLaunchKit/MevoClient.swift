@@ -112,7 +112,8 @@ public struct MevoClient: Sendable {
         case disarm
         case keepalive
         case cameraState(UInt8)
-        case restartCamera(MevoCamConfig)
+        /// `setup`: the configuration after the warm-up, sent as a restart; a refused stop doesn't end it.
+        case restartCamera(MevoCamConfig, setup: Bool = false)
 
         /// Waits for a shot in progress (from its trigger to its re-arm) to finish before it starts.
         /// Started between the trigger and PROCESSED, the club class write or a camera operation
@@ -319,7 +320,7 @@ public struct MevoClient: Sendable {
             if waiting.config.rawCameraMode == 7 {
                 // Raw Fusion over the running standard camera: stopped, configured and started. Only configured, the camera
                 // says it runs, but its raw pictures can't be read and it tracks no shot. It arms an armed device itself.
-                queue.append(.restartCamera(waiting.config))
+                queue.append(.restartCamera(waiting.config, setup: true))
                 if !isArmed { queue.append(.arm) }
             } else {
                 queue.append(.configureCamera(waiting.config, followUp: nil))
@@ -523,13 +524,13 @@ public struct MevoClient: Sendable {
             let (seq, actions) = MevoCameraStateSequencer.start(state)
             send(actions)
             active = .cameraState(seq)
-        case .restartCamera(let config):
+        case .restartCamera(let config, let setup):
             if isArmed {
                 queue.insert(op, at: 0)
                 queue.insert(.arm, at: 1)
                 startDisarm()
             } else {
-                let (seq, actions) = MevoCameraRestartSequencer.start(config, at: now)
+                let (seq, actions) = MevoCameraRestartSequencer.start(config, at: now, carryOnPastRefusedStop: setup)
                 send(actions)
                 active = .restartCamera(seq)
             }
