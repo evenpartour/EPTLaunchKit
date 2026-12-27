@@ -5,6 +5,9 @@
 - **Raw Fusion's camera tracks shots.** The Raw Fusion configuration after the warm-up is now sent as a camera restart:
   the camera is stopped, configured and started. Configured over the running standard camera, as before, it said it was
   running but tracked nothing ("Failed to open the header" on every shot). It takes about 3 s more.
+- **A camera that refuses to stop still gets Raw Fusion.** In that restart after the warm-up, a refused camera state 0
+  goes straight on to the configuration and camera start; it used to end the restart there, and the Mevo+ armed without
+  Raw Fusion. `restartCamera(_:)` asked for by the app still stops at a refusal.
 - Protocol notes: AVR param 0x07 (38474) turns on the ball's radar points (0xEC); the library still writes it only through
   `MevoSettings.extraParams`.
 

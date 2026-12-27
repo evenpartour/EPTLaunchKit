@@ -649,9 +649,16 @@ struct MevoCameraRestartSequencer {
     private var lastStop: Duration
     private var camera: MevoCameraConfigSequencer?
     private var stopRefusal: MevoEnvelope?
+    /// A refused camera state 0 goes straight on to the configuration instead of ending the restart: the
+    /// configuration after the warm-up, which the camera would otherwise never get.
+    private var carryOnPastRefusedStop = false
 
-    static func start(_ config: MevoCamConfig, at now: Duration) -> (MevoCameraRestartSequencer, [MevoAction]) {
-        (MevoCameraRestartSequencer(config: config, lastStop: now), [(.camState(0x00), .pi)])
+    static func start(
+        _ config: MevoCamConfig, at now: Duration, carryOnPastRefusedStop: Bool = false
+    ) -> (MevoCameraRestartSequencer, [MevoAction]) {
+        var seq = MevoCameraRestartSequencer(config: config, lastStop: now)
+        seq.carryOnPastRefusedStop = carryOnPastRefusedStop
+        return (seq, [(.camState(0x00), .pi)])
     }
 
     var fusion: Bool { config.isFusion }
@@ -687,11 +694,11 @@ struct MevoCameraRestartSequencer {
             return actions
         }
         guard case .waitStopAck(let n) = step, MevoCameraStateSequencer.takes(env) else { return [] }
-        if case .configNack = env.message {
+        if case .configNack = env.message, !carryOnPastRefusedStop {
             stopRefusal = env
             return []
         }
-        if n + 1 < Self.stops {
+        if case .configAck = env.message, n + 1 < Self.stops {
             step = .waitStop(n + 1)
             return checkTimers(now)
         }
