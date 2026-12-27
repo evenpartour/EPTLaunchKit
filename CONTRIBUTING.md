@@ -130,10 +130,10 @@ fix it.
 
 | Check | What it does | How to fix it |
 | --- | --- | --- |
-| **Build and test** | Builds the library and runs every test on macOS. Warnings count as errors. | Run `swift build -Xswiftc -warnings-as-errors` and `swift test -Xswiftc -warnings-as-errors`, fix what they print. |
+| **Build and test** | Builds the library and runs every test on macOS. Warnings count as errors. It also runs the next two, each as its own step. | Run `swift build -Xswiftc -warnings-as-errors` and `swift test -Xswiftc -warnings-as-errors`, fix what they print. |
 | **Build for iOS**, **Build for tvOS** | Builds the library for iPhone/iPad and Apple TV. | Usually macOS-only code. Wrap it in `#if os(macOS)` or use something every platform has. |
-| **API compatibility** | Compares the public API (the names and types apps use) with the last release, so apps don't break by surprise. | Keep the old names and add new ones beside them. If the break is on purpose, add a line starting with `**Breaking**` under `## Unreleased` in `CHANGELOG.md`. |
-| **Formatting** | Checks the code is laid out the project's way (rules in `.swift-format`). | Run `swift format --in-place --recursive Sources Tests` and commit the result. |
+| **Build and test**: the public API | Compares the public API (the names and types apps use) with the last release, so apps don't break by surprise. | Keep the old names and add new ones beside them. If the break is on purpose, add a line starting with `**Breaking**` under `## Unreleased` in `CHANGELOG.md`. |
+| **Build and test**: formatting | Checks the code is laid out the project's way (rules in `.swift-format`). | Run `swift format --in-place --recursive Sources Tests` and commit the result. |
 | **Privacy scan** | Looks for personal data: IP addresses, MAC addresses, emails, Wi-Fi names and passwords. | Replace each one it lists with a made-up value (see [Personal data](#no-personal-data)). Run `Tools/privacy-scan.sh` to check. |
 | **Sign-off (DCO)** | Checks every commit has a `Signed-off-by:` line matching its author. | See [Sign-off](#sign-off) above. |
 
