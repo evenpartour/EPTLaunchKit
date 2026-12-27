@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1 (2026-12-27)
 
 - **Raw Fusion's camera tracks shots.** The Raw Fusion configuration after the warm-up is now sent as a camera restart:
   the camera is stopped, configured and started. Configured over the running standard camera, as before, it said it was
